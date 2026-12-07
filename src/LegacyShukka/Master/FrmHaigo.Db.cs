@@ -24,7 +24,7 @@ namespace LegacyShukka.Master
             /// <summary>ビンの小数桁（KEIRYO_KETA）。反映で四捨五入する桁</summary>
             public int Keta { get; set; }
 
-            /// <summary>ビンの比率（計量ビンマスタの HIRITSU。null は空欄）</summary>
+            /// <summary>配合で入力した比率（KONGO_HIRITSU。配合ごと・ビンごと。null は空欄）</summary>
             public decimal? Hiritsu { get; set; }
 
             /// <summary>入力した単位量（HAIGO_RYO。null は空欄）</summary>
@@ -32,17 +32,15 @@ namespace LegacyShukka.Master
 
             /// <summary>配合表単位量（TANNI_RYO。反映の結果。null は空欄）</summary>
             public decimal? TanniRyo { get; set; }
-
-            /// <summary>反映に使った比率（KONGO_HIRITSU。null は比率で分けていない）</summary>
-            public decimal? KongoHiritsu { get; set; }
         }
 
         /// <summary>一覧のデータ（配合番号順）</summary>
         internal static DataTable GetIchiran()
         {
-            return DbAccess.Query(
+            // 小数の列（TEXT）は一覧の書式が効くよう decimal の列にする
+            return DbAccess.ToSuchiRetsu(DbAccess.Query(
                 "SELECT HAIGO_NO, YOBIKATA, YOBI_KYODO, SLUMP, SAIDAI_SUNPO, CEMENT_SHURUI, YOSEKI_WARIMASHI, BIKO, SAIKOTSUZAI_RITSU " +
-                "FROM M_HAIGO ORDER BY HAIGO_NO");
+                "FROM M_HAIGO ORDER BY HAIGO_NO"), "YOSEKI_WARIMASHI", "SAIKOTSUZAI_RITSU");
         }
 
         /// <summary>配合番号が登録済みか</summary>
@@ -53,12 +51,12 @@ namespace LegacyShukka.Master
 
         /// <summary>
         /// 使用中（SHIYO_FLG=1）のビンと、その配合の単位量（未登録は NULL）。ビン番号順。
-        /// 材料名は実際の材料名。比率は計量ビンマスタの今の値（配合に控えた KONGO_HIRITSU とは別）
+        /// 材料名は実際の材料名。比率はその配合で入力した比率（KONGO_HIRITSU）
         /// </summary>
         internal static DataTable GetMeisai(string haigoNo)
         {
             return DbAccess.Query(
-                "SELECT B.BIN_NO, B.BIN_KIGO, B.ZAIRYO_MEI, B.ZAIRYO_KBN, B.KEIRYO_KETA, B.HIRITSU, " +
+                "SELECT B.BIN_NO, B.BIN_KIGO, B.ZAIRYO_MEI, B.ZAIRYO_KBN, B.KEIRYO_KETA, " +
                 "T.HAIGO_RYO, T.TANNI_RYO, T.KONGO_HIRITSU " +
                 "FROM M_BIN B " +
                 "LEFT JOIN M_HAIGO_TANNI T ON T.BIN_NO = B.BIN_NO AND T.HAIGO_NO = @HAIGO_NO " +
@@ -74,9 +72,8 @@ namespace LegacyShukka.Master
         }
 
         /// <summary>
-        /// 一覧の値を反映し直した結果が、一覧の配合表単位量・使った比率と同じか調べる。違えば理由を返す（同じなら null）。
-        /// 入力も結果も全部空欄なら、単位量なしの配合として登録できる。
-        /// 比率がない区分は、反映しても使った比率を今の値のまま返すので、その区分の使った比率は実質比べない（単位量だけ比べる）
+        /// 一覧の値（入力した単位量と比率）を反映し直した結果が、一覧の配合表単位量と同じか調べる。違えば理由を返す（同じなら null）。
+        /// 入力も結果も全部空欄なら、単位量なしの配合として登録できる
         /// </summary>
         internal static string? GetHaneiMachigaiRiyu(IReadOnlyList<TanniGyo> meisai)
         {
@@ -91,7 +88,7 @@ namespace LegacyShukka.Master
             }
             for (int i = 0; i < meisai.Count; i++)
             {
-                if (meisai[i].TanniRyo != kekka[i].TanniRyo || meisai[i].KongoHiritsu != kekka[i].KongoHiritsu)
+                if (meisai[i].TanniRyo != kekka[i].TanniRyo)
                 {
                     return MSG_HANEI_MAE;
                 }
@@ -99,10 +96,10 @@ namespace LegacyShukka.Master
             return null;
         }
 
-        /// <summary>一覧の行を反映の入力にする（今の使った比率も渡す。比率がない区分ではそのまま残す）</summary>
+        /// <summary>一覧の行を反映の入力にする</summary>
         internal static List<HaigoHanei.HaneiNyuryoku> ToHaneiNyuryoku(IEnumerable<TanniGyo> meisai)
         {
-            return meisai.Select(g => new HaigoHanei.HaneiNyuryoku(g.BinNo, g.ZairyoKbn, g.Keta, g.Hiritsu, g.HaigoRyo, g.KongoHiritsu)).ToList();
+            return meisai.Select(g => new HaigoHanei.HaneiNyuryoku(g.BinNo, g.ZairyoKbn, g.Keta, g.Hiritsu, g.HaigoRyo)).ToList();
         }
 
         /// <summary>
@@ -145,7 +142,8 @@ namespace LegacyShukka.Master
         }
 
         /// <summary>
-        /// 単位量の一覧の行を登録する。入力した単位量か配合表単位量があれば追加または更新、どちらも空欄ならそのビンの行を消す。
+        /// 単位量の一覧の行を登録する。入力した単位量・比率・配合表単位量のどれかがあれば追加または更新、全部空欄ならそのビンの行を消す。
+        /// 比率は KONGO_HIRITSU に入れる。
         /// 未使用のビン（SHIYO_FLG = 0。一覧に出ないビン）の行は消す（単位量の行は使用中のビンの分だけ持つ）
         /// </summary>
         private static void SaveTanni(Microsoft.Data.Sqlite.SqliteConnection cn, Microsoft.Data.Sqlite.SqliteTransaction tran,
@@ -158,7 +156,7 @@ namespace LegacyShukka.Master
             {
                 DbAccess.Execute(cn, tran, "DELETE FROM M_HAIGO_TANNI WHERE HAIGO_NO = @HAIGO_NO AND BIN_NO = @BIN_NO",
                     DbAccess.P("@HAIGO_NO", haigoNo), DbAccess.P("@BIN_NO", gyo.BinNo));
-                if (gyo.HaigoRyo == null && gyo.TanniRyo == null)
+                if (gyo.HaigoRyo == null && gyo.TanniRyo == null && gyo.Hiritsu == null)
                 {
                     continue;
                 }
@@ -166,7 +164,7 @@ namespace LegacyShukka.Master
                     "INSERT INTO M_HAIGO_TANNI (HAIGO_NO, BIN_NO, HAIGO_RYO, TANNI_RYO, KONGO_HIRITSU) " +
                     "VALUES (@HAIGO_NO, @BIN_NO, @HAIGO_RYO, @TANNI_RYO, @KONGO_HIRITSU)",
                     DbAccess.P("@HAIGO_NO", haigoNo), DbAccess.P("@BIN_NO", gyo.BinNo), DbAccess.P("@HAIGO_RYO", gyo.HaigoRyo),
-                    DbAccess.P("@TANNI_RYO", gyo.TanniRyo), DbAccess.P("@KONGO_HIRITSU", gyo.KongoHiritsu));
+                    DbAccess.P("@TANNI_RYO", gyo.TanniRyo), DbAccess.P("@KONGO_HIRITSU", gyo.Hiritsu));
             }
         }
 

@@ -1,11 +1,14 @@
 using System.Data;
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace LegacyShukka.Common;
 
 /// <summary>
 /// データベース（SQLite）へのアクセス。画面から直接呼ぶ。
-/// SQL の値は必ずパラメータ（DbAccess.P）で渡すこと。文字列連結で値を埋め込まない
+/// SQL の値は必ずパラメータ（DbAccess.P）で渡すこと。文字列連結で値を埋め込まない。
+/// 小数は TEXT の列に文字（例: "3.30"）で保存し、C# の decimal で読み書きする（浮動小数点の誤差を DB に入れない）。
+/// SQL の中で小数の列を数値として比べる・並べる・集計するときは CAST(列 AS NUMERIC) にする
 /// </summary>
 public static class DbAccess
 {
@@ -46,17 +49,21 @@ public static class DbAccess
 
     /// <summary>
     /// パラメータを作る。value が null のときは DBNull.Value にする。
-    /// decimal は REAL 列に入るよう double に変換する。
+    /// decimal は小数桁をそのままにした文字列（InvariantCulture。3.30 は "3.30"）で渡す（小数の列は TEXT）。
+    /// double・float は浮動小数点の誤差を DB に入れないよう受け付けない（呼び出し側で decimal にする）。
     /// 例: DbAccess.P("@KEIYAKU_CD", txtKeiyakuCd.Text)
     /// </summary>
     /// <param name="name">パラメータ名（@ 付き）</param>
     /// <param name="value">値（null 可）</param>
+    /// <exception cref="ArgumentException">value が double・float のとき</exception>
     public static SqliteParameter P(string name, object? value)
     {
         object dbValue = value switch
         {
             null => DBNull.Value,
-            decimal d => (double)d,
+            decimal d => d.ToString(CultureInfo.InvariantCulture),
+            double or float => throw new ArgumentException(
+                name + " に浮動小数点（" + value.GetType().Name + "）は渡せません。decimal にしてください。", nameof(value)),
             _ => value,
         };
         return new SqliteParameter(name, dbValue);
@@ -168,17 +175,54 @@ public static class DbAccess
         {
             return "";
         }
-        return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        return Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
     }
 
-    /// <summary>DataRow の列を decimal? で返す（NULL は null）</summary>
+    /// <summary>
+    /// DataRow の列を decimal? で返す（NULL と空文字は null）。
+    /// TEXT の列の文字（"3.30"）は小数桁も含めてそのまま読む。前の版の DB の REAL・INTEGER の値（double、long）も読める
+    /// </summary>
     public static decimal? ToDecimal(object? value)
     {
         if (value == null || value == DBNull.Value)
         {
             return null;
         }
-        return Convert.ToDecimal(value, System.Globalization.CultureInfo.InvariantCulture);
+        if (value is string s)
+        {
+            return s.Trim() == ""
+                ? null
+                : decimal.Parse(s.Trim(), NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.InvariantCulture);
+        }
+        return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// 一覧（DataGridView）に出す DataTable の小数の列（TEXT から読んだ文字列）を decimal の列にする。
+    /// 列の書式（"0.00" など）は文字列には効かないため。列の位置と名前は変えない。渡した dt をそのまま返す
+    /// </summary>
+    public static DataTable ToSuchiRetsu(DataTable dt, params string[] retsuMei)
+    {
+        foreach (string mei in retsuMei)
+        {
+            DataColumn moto = dt.Columns[mei] ?? throw new ArgumentException(mei + " の列がありません。", nameof(retsuMei));
+            if (moto.DataType == typeof(decimal))
+            {
+                continue;
+            }
+            int ichi = moto.Ordinal;
+            var shin = new DataColumn(mei + "_SUCHI", typeof(decimal));
+            dt.Columns.Add(shin);
+            foreach (DataRow r in dt.Rows)
+            {
+                r[shin] = (object?)ToDecimal(r[moto]) ?? DBNull.Value;
+            }
+            dt.Columns.Remove(moto);
+            shin.ColumnName = mei;
+            shin.SetOrdinal(ichi);
+        }
+        dt.AcceptChanges();
+        return dt;
     }
 
     /// <summary>DataRow の列を int? で返す（NULL は null）</summary>
@@ -188,6 +232,6 @@ public static class DbAccess
         {
             return null;
         }
-        return Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
+        return Convert.ToInt32(value, CultureInfo.InvariantCulture);
     }
 }

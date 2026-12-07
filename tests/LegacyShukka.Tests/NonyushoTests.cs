@@ -116,7 +116,7 @@ public sealed class NonyushoDataTests : GamenTestBase
             new[] { "セメント", "混和材①", "混和材②", "水", "細骨材①", "細骨材②", "細骨材③", "粗骨材①", "粗骨材②", "粗骨材③", "混和剤①", "混和剤②", "混和剤③" },
             data.HaigoRetsu.Select(r => r.Midashi));
         Assert.Equal(
-            new[] { "302", "", "", "172", "337", "295", "211", "541", "443", "", "3.020", "1.510", "" },
+            new[] { "302", "", "", "172.0", "337", "295", "211", "541", "443", "", "3.02", "1.51", "" },
             data.HaigoRetsu.Select(r => r.Atai));
     }
 

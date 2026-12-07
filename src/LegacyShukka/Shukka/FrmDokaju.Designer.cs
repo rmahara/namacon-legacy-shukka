@@ -212,7 +212,7 @@ namespace LegacyShukka.Shukka
             cboShukkaNo.FormattingEnabled = true;
             cboShukkaNo.Location = new Point(586, 40);
             cboShukkaNo.Name = "cboShukkaNo";
-            cboShukkaNo.Size = new Size(302, 20);
+            cboShukkaNo.Size = new Size(352, 20);
             cboShukkaNo.TabIndex = 5;
             cboShukkaNo.SelectionChangeCommitted += cboShukkaNo_SelectionChangeCommitted;
             //
@@ -332,7 +332,7 @@ namespace LegacyShukka.Shukka
             dgvMeisai.Name = "dgvMeisai";
             dgvMeisai.RowHeadersVisible = false;
             dgvMeisai.SelectionMode = DataGridViewSelectionMode.CellSelect;
-            dgvMeisai.Size = new Size(380, 219);
+            dgvMeisai.Size = new Size(430, 219);
             dgvMeisai.TabIndex = 16;
             //
             // colBinNo
@@ -363,7 +363,7 @@ namespace LegacyShukka.Shukka
             colZairyoMei.Name = "colZairyoMei";
             colZairyoMei.ReadOnly = true;
             colZairyoMei.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colZairyoMei.Width = 60;
+            colZairyoMei.Width = 110;
             //
             // colZairyoKbn
             //
@@ -413,7 +413,7 @@ namespace LegacyShukka.Shukka
             // btnShinki
             //
             btnShinki.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnShinki.Location = new Point(553, 390);
+            btnShinki.Location = new Point(603, 390);
             btnShinki.Name = "btnShinki";
             btnShinki.Size = new Size(80, 28);
             btnShinki.TabIndex = 17;
@@ -424,7 +424,7 @@ namespace LegacyShukka.Shukka
             // btnToroku
             //
             btnToroku.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnToroku.Location = new Point(638, 390);
+            btnToroku.Location = new Point(688, 390);
             btnToroku.Name = "btnToroku";
             btnToroku.Size = new Size(80, 28);
             btnToroku.TabIndex = 18;
@@ -435,7 +435,7 @@ namespace LegacyShukka.Shukka
             // btnSakujo
             //
             btnSakujo.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnSakujo.Location = new Point(723, 390);
+            btnSakujo.Location = new Point(773, 390);
             btnSakujo.Name = "btnSakujo";
             btnSakujo.Size = new Size(80, 28);
             btnSakujo.TabIndex = 19;
@@ -446,7 +446,7 @@ namespace LegacyShukka.Shukka
             // btnTojiru
             //
             btnTojiru.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnTojiru.Location = new Point(808, 390);
+            btnTojiru.Location = new Point(858, 390);
             btnTojiru.Name = "btnTojiru";
             btnTojiru.Size = new Size(80, 28);
             btnTojiru.TabIndex = 20;
@@ -458,7 +458,7 @@ namespace LegacyShukka.Shukka
             //
             AutoScaleDimensions = new SizeF(6F, 12F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(900, 430);
+            ClientSize = new Size(950, 430);
             Controls.Add(btnTojiru);
             Controls.Add(btnSakujo);
             Controls.Add(btnToroku);

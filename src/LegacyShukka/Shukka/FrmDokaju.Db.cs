@@ -31,20 +31,23 @@ namespace LegacyShukka.Shukka
         /// 出荷日（yyyy-MM-dd）に製造したバッチの一覧。計量時刻順（同じ時刻は当日累計バッチ数順）。
         /// 伝票の車番・現場名・配合番号と、バッチの当日累計バッチ数・バッチ数・練量を付ける。
         /// 計量時刻が未入力（前の版の DB）のバッチは空文字で、一覧の先頭に出る
-        /// （NULL のままだと、先頭の行が NULL のとき DataTable の列の型が文字列にならないので空文字にする）
+        /// （NULL のままだと、先頭の行が NULL のとき DataTable の列の型が文字列にならないので空文字にする）。
+        /// 練量は TEXT なので、数値として大きい値（CAST AS NUMERIC で並べる）を文字のまま取り、一覧用に decimal の列にする
         /// </summary>
         internal static DataTable GetBatchIchiran(string shukkaBi)
         {
-            return DbAccess.Query(
+            return DbAccess.ToSuchiRetsu(DbAccess.Query(
                 "SELECT IFNULL(MAX(D.KEIRYO_JIKOKU), '') AS KEIRYO_JIKOKU, MAX(D.RUIKEI_BATCH_NO) AS RUIKEI_BATCH_NO, " +
-                "D.SHUKKA_NO, D.BATCH_NO, J.SHA_BAN, K.GENBA_MEI, J.HAIGO_NO, MAX(D.NERI_RYO) AS NERI_RYO " +
+                "D.SHUKKA_NO, D.BATCH_NO, J.SHA_BAN, K.GENBA_MEI, J.HAIGO_NO, " +
+                "(SELECT D2.NERI_RYO FROM T_DOKAJU D2 WHERE D2.SHUKKA_NO = D.SHUKKA_NO AND D2.BATCH_NO = D.BATCH_NO " +
+                " ORDER BY CAST(D2.NERI_RYO AS NUMERIC) DESC LIMIT 1) AS NERI_RYO " +
                 "FROM T_DOKAJU D " +
                 "JOIN T_JISSEKI J ON J.SHUKKA_NO = D.SHUKKA_NO " +
                 "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = J.KEIYAKU_CD " +
                 "WHERE J.SHUKKA_BI = @SHUKKA_BI " +
                 "GROUP BY D.SHUKKA_NO, D.BATCH_NO, J.SHA_BAN, K.GENBA_MEI, J.HAIGO_NO " +
                 "ORDER BY KEIRYO_JIKOKU, RUIKEI_BATCH_NO, D.SHUKKA_NO, D.BATCH_NO",
-                DbAccess.P("@SHUKKA_BI", shukkaBi));
+                DbAccess.P("@SHUKKA_BI", shukkaBi)), "NERI_RYO");
         }
 
         /// <summary>
@@ -61,11 +64,12 @@ namespace LegacyShukka.Shukka
                 DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo));
         }
 
-        /// <summary>バッチの練量（バッチがなければ null）</summary>
+        /// <summary>バッチの練量（バッチがなければ null）。TEXT なので数値として大きい値（CAST AS NUMERIC で並べる）を文字のまま取る</summary>
         internal static decimal? GetNeriRyo(string shukkaNo, int batchNo)
         {
             return DbAccess.ToDecimal(DbAccess.Scalar(
-                "SELECT MAX(NERI_RYO) FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO AND BATCH_NO = @BATCH_NO",
+                "SELECT NERI_RYO FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO AND BATCH_NO = @BATCH_NO " +
+                "ORDER BY CAST(NERI_RYO AS NUMERIC) DESC LIMIT 1",
                 DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo)));
         }
 

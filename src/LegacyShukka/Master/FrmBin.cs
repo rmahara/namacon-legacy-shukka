@@ -6,8 +6,8 @@ namespace LegacyShukka.Master
     /// <summary>
     /// 計量ビンマスタ。
     /// 材料名はそのビンに入れている実際の材料名（例: 砕石2005、陸砂）。「粗骨材①」のような配合表の列の名前は持たない
-    /// （材料区分と区分の中のビン番号の順番から TanniryoCalc.GetRetsuMei で作る）。
-    /// ビン記号と、配合情報で「配合表単位量に反映」するときに材料区分の単位量を分ける比率もここで登録する
+    /// （配合ごとに、材料区分の中で使うビンをビン番号の順に詰めて TanniryoCalc.GetBinRetsu で決める）。
+    /// ビン記号もここで登録する。骨材の比率はビンには持たない（配合情報で配合ごとに入力する）
     /// </summary>
     public partial class FrmBin : Form
     {
@@ -22,11 +22,6 @@ namespace LegacyShukka.Master
         private const int KETA_BIN_NO = 2;
         internal const int KETA_ZAIRYO_MEI = 20;
         internal const int KETA_BIN_KIGO = 5;
-
-        // 比率（%）の桁（整数3桁、小数1桁）と、材料区分の比率の合計
-        private const int KETA_HIRITSU_SEISU = 3;
-        private const int KETA_HIRITSU_SHOSU = 1;
-        private const decimal HIRITSU_GOKEI = 100m;
 
         /// <summary>新規のビンを入力しているときは true（一覧のビンを表示しているときは false）</summary>
         private bool _isShinki;
@@ -106,15 +101,13 @@ namespace LegacyShukka.Master
                 string msg = _isShinki
                     ? "ビン番号 " + data.BinNo + " を追加します。よろしいですか？"
                     : "ビン番号 " + data.BinNo + " を更新します。よろしいですか？";
-                // 使用中のビンの小数桁を減らすとき、材料区分の比率の合計が 100 でないときは、
-                // そのことを知らせて「いいえ」を既定にする（エラーにはしない）
-                string[] keikoku = new[] { GetKetaGenshoKakunin(data), GetHiritsuGokeiKakunin(data) }
-                    .OfType<string>().ToArray();
-                if (keikoku.Length > 0)
+                // 使用中のビンの小数桁を減らすときは、そのことを知らせて「いいえ」を既定にする（エラーにはしない）
+                string? keikoku = GetKetaGenshoKakunin(data);
+                if (keikoku != null)
                 {
-                    msg = string.Join("\n\n", keikoku) + "\n\n" + msg;
+                    msg = keikoku + "\n\n" + msg;
                 }
-                if (!GamenUtil.Confirm(this, msg, keikoku.Length > 0))
+                if (!GamenUtil.Confirm(this, msg, keikoku != null))
                 {
                     return;
                 }
@@ -212,7 +205,6 @@ namespace LegacyShukka.Master
             txtKeiryoKeta.Text = "";
             txtTanniKeta.Text = "";
             txtBinKigo.Text = "";
-            txtHiritsu.Text = "";
             chkShiyoFlg.Checked = true;
         }
 
@@ -233,7 +225,6 @@ namespace LegacyShukka.Master
             txtKeiryoKeta.Text = DbAccess.ToStr(drv["KEIRYO_KETA"]);
             txtTanniKeta.Text = DbAccess.ToStr(drv["TANNI_KETA"]);
             txtBinKigo.Text = DbAccess.ToStr(drv["BIN_KIGO"]);
-            txtHiritsu.Text = NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(drv["HIRITSU"]), KETA_HIRITSU_SHOSU);
             chkShiyoFlg.Checked = DbAccess.ToInt(drv["SHIYO_FLG"]) == 1;
         }
 
@@ -247,8 +238,7 @@ namespace LegacyShukka.Master
                 && GamenUtil.CheckMojiretsu(this, txtZairyoMei, "材料名", true, KETA_ZAIRYO_MEI)
                 && CheckBinKigo()
                 && CheckKeta(txtKeiryoKeta, "計量値の小数桁")
-                && CheckKeta(txtTanniKeta, "単位量の小数桁")
-                && CheckHiritsu();
+                && CheckKeta(txtTanniKeta, "単位量の小数桁");
         }
 
         /// <summary>
@@ -268,17 +258,6 @@ namespace LegacyShukka.Master
                     "ビン記号 " + txtBinKigo.Text.Trim() + " はほかのビンで使われています。", txtBinKigo);
             }
             return true;
-        }
-
-        /// <summary>比率のチェック（空欄可。0 より大きく 100 以下の小数1桁まで）</summary>
-        private bool CheckHiritsu()
-        {
-            if (IsHiritsuOk(txtHiritsu.Text))
-            {
-                return true;
-            }
-            return GamenUtil.ShowNyuryokuError(this,
-                "比率は 0 より大きく 100 以下の数値（小数1桁まで）を入力してください。空欄でもかまいません。", txtHiritsu);
         }
 
         /// <summary>ビン番号のチェック（1～13）</summary>
@@ -341,7 +320,6 @@ namespace LegacyShukka.Master
                 TanniKeta = NyuryokuCheck.ToInt(txtTanniKeta.Text),
                 IsShiyo = chkShiyoFlg.Checked,
                 BinKigo = txtBinKigo.Text.Trim(),
-                Hiritsu = NyuryokuCheck.ToDecimalOrNull(txtHiritsu.Text),
             };
         }
     }

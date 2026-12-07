@@ -34,19 +34,20 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 既定のビンの並びでは材料が配合表の順の列に入る()
     {
-        // ビン 8 セメント → 列 0、ビン 7 水 → 列 3、ビン 4〜6 細骨材 → 列 4〜6、ビン 1〜3 粗骨材 → 列 8〜10
+        // ビン 8 セメント → 列 0、ビン 7 水 → 列 3、ビン 4〜6 細骨材 → 列 4〜6、ビン 1・2 粗骨材 → 列 8・9。
+        // この配合（A04163）で使わないビン（混和材、粗骨材 G3、混和剤 AE3）の列は空ける
         Assert.Equal(BIN_CEMENT, Kekka.Retsu[RETSU_CEMENT].BinNo);
-        Assert.Equal(BIN_ZAI1, Kekka.Retsu[RETSU_ZAI1].BinNo);
-        Assert.Equal(BIN_ZAI2, Kekka.Retsu[RETSU_ZAI2].BinNo);
         Assert.Equal(BIN_MIZU, Kekka.Retsu[RETSU_MIZU].BinNo);
         Assert.Equal(BIN_SAI1, Kekka.Retsu[RETSU_SAI1].BinNo);
         Assert.Equal(BIN_SAI3, Kekka.Retsu[RETSU_SAI3].BinNo);
         Assert.Equal(BIN_SO1, Kekka.Retsu[RETSU_SO1].BinNo);
-        Assert.Equal(BIN_SO3, Kekka.Retsu[RETSU_SO3].BinNo);
+        Assert.Equal(BIN_SO2, Kekka.Retsu[RETSU_SO2].BinNo);
         Assert.Equal(BIN_EKI1, Kekka.Retsu[RETSU_EKI1].BinNo);
-        Assert.Equal(BIN_EKI3, Kekka.Retsu[RETSU_EKI3].BinNo);
-        Assert.Null(Kekka.Retsu[SAI].BinNo);
-        Assert.Null(Kekka.Retsu[SO].BinNo);
+        Assert.Equal(BIN_EKI2, Kekka.Retsu[RETSU_EKI2].BinNo);
+        foreach (int retsu in new[] { RETSU_ZAI1, RETSU_ZAI2, RETSU_SO3, RETSU_EKI3, SAI, SO })
+        {
+            Assert.Null(Kekka.Retsu[retsu].BinNo);
+        }
     }
 
     [Fact]
@@ -66,13 +67,13 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 設定計()
     {
-        AssertBins(Kekka.SetteiKei, 1149m, 516m, 1314m, 1159m, 842m, 2072m, 1706m, 11.495m, 5.747m);
+        AssertBins(Kekka.SetteiKei, 1149m, 516.3m, 1314m, 1159m, 842m, 2072m, 1706m, 11.49m, 5.75m);
     }
 
     [Fact]
     public void 設定値の単位量A()
     {
-        AssertBins(Kekka.TanniA, 301.9m, 135.6m, 345.2m, 304.5m, 221.2m, 544.4m, 448.2m, 3.0200m, 1.5099m);
+        AssertBins(Kekka.TanniA, 301.9m, 135.6m, 345.2m, 304.5m, 221.2m, 544.4m, 448.2m, 3.0187m, 1.5107m);
         Assert.Equal(870.9m, Kekka.TanniA[SAI]);
         Assert.Equal(992.6m, Kekka.TanniA[SO]);
     }
@@ -80,13 +81,13 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 計量値計()
     {
-        AssertBins(Kekka.KeiryoKei, 1149m, 515m, 1300m, 1158m, 826m, 2065m, 1722m, 11.465m, 5.683m);
+        AssertBins(Kekka.KeiryoKei, 1149m, 515.5m, 1300m, 1158m, 826m, 2065m, 1722m, 11.46m, 5.69m);
     }
 
     [Fact]
     public void 運搬車1台分平均単位量B()
     {
-        AssertBins(Kekka.TanniB, 301.9m, 135.3m, 341.5m, 304.2m, 217.0m, 542.5m, 452.4m, 3.0122m, 1.4931m);
+        AssertBins(Kekka.TanniB, 301.9m, 135.4m, 341.5m, 304.2m, 217.0m, 542.5m, 452.4m, 3.0108m, 1.4949m);
         // 丸める前の合計なら 862.8 になる。丸めた後の合計で 862.7
         Assert.Equal(862.7m, Kekka.TanniB[SAI]);
         Assert.Equal(994.9m, Kekka.TanniB[SO]);
@@ -177,8 +178,8 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 骨材の表面水戻し後と逆算後()
     {
-        AssertBins(Kekka.ModoshiGo, 301.9m, 171.6m, 333.4m, 294.8m, 206.7m, 539.3m, 447.1m, 3.0122m, 1.4931m);
-        AssertBins(Kekka.GyakusanGo, 301.9m, 171.6m, 333.4m, 294.8m, 206.7m, 539.3m, 447.1m, 3.0122m, 1.4931m);
+        AssertBins(Kekka.ModoshiGo, 301.9m, 171.7m, 333.4m, 294.8m, 206.7m, 539.3m, 447.1m, 3.0108m, 1.4949m);
+        AssertBins(Kekka.GyakusanGo, 301.9m, 171.7m, 333.4m, 294.8m, 206.7m, 539.3m, 447.1m, 3.0108m, 1.4949m);
         Assert.Null(Kekka.ModoshiGo[SAI]);
         Assert.Null(Kekka.ModoshiGo[SO]);
         Assert.Null(Kekka.GyakusanGo[SAI]);
@@ -213,7 +214,7 @@ public class TanniryoCalcKitaichiTests
     public void 配合計画値と混合比率()
     {
         Assert.Equal(302m, Kekka.HaigoKeikakuChi[RETSU_CEMENT]);
-        Assert.Equal(3.020m, Kekka.HaigoKeikakuChi[RETSU_EKI1]);
+        Assert.Equal(3.02m, Kekka.HaigoKeikakuChi[RETSU_EKI1]);
         Assert.Equal(40m, Kekka.KongoHiritsu[RETSU_SAI1]);
         Assert.Equal(45m, Kekka.KongoHiritsu[RETSU_SO2]);
         Assert.Null(Kekka.KongoHiritsu[RETSU_CEMENT]);
@@ -227,7 +228,7 @@ public class TanniryoCalcKitaichiTests
         Assert.Equal(2.00m, Kekka.SetteiChi[0].NeriRyo);
         Assert.Equal(613m, Kekka.SetteiChi[0].Atai[RETSU_CEMENT]);
         Assert.Equal(1.75m, Kekka.SetteiChi[1].NeriRyo);
-        Assert.Equal(2.682m, Kekka.SetteiChi[1].Atai[RETSU_EKI2]);
+        Assert.Equal(2.68m, Kekka.SetteiChi[1].Atai[RETSU_EKI2]);
         Assert.Equal(804m, Kekka.KeiryoChi[1].Atai[RETSU_SO2]);
         Assert.Equal(5.1m, Kekka.HyomensuiRitsu[0].Atai[RETSU_SAI3]);
         Assert.Null(Kekka.SetteiChi[0].Atai[SAI]);
@@ -242,12 +243,13 @@ public class TanniryoCalcKitaichiTests
         Assert.Equal("設定値", settei1.Daimidashi);
         Assert.Equal("1バッチ目 練量 2.00", settei1.Shomidashi);
         Assert.Equal("613", settei1.Atai[RETSU_CEMENT]);
-        Assert.Equal("6.131", settei1.Atai[RETSU_EKI1]);
+        Assert.Equal("6.13", settei1.Atai[RETSU_EKI1]);
+        Assert.Equal("270.9", settei1.Atai[RETSU_MIZU]);
 
         var a = gyo.Single(g => g.Shubetsu == TanniryoGyoShubetsu.TanniA);
         Assert.Equal("301.9", a.Atai[RETSU_CEMENT]);
         Assert.Equal("135.6", a.Atai[RETSU_MIZU]);
-        Assert.Equal("3.0200", a.Atai[RETSU_EKI1]);
+        Assert.Equal("3.0187", a.Atai[RETSU_EKI1]);
         Assert.Equal("870.9", a.Atai[SAI]);
         Assert.Null(a.Atai[RETSU_ZAI1]);
 

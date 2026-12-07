@@ -9,8 +9,11 @@ namespace LegacyShukka.Tests;
 /// </summary>
 public class TanniryoCalcKisokuTests
 {
-    /// <summary>既定の13ビンで、ビン番号の列の位置</summary>
-    private static int R(int binNo) => TanniryoCalc.GetBinRetsu(HyojunBins())[binNo];
+    /// <summary>既定の13ビンをすべて使う配合で、ビン番号の列の位置</summary>
+    private static int R(int binNo) => TanniryoCalc.GetBinRetsu(HyojunBins(), ZENBIN).Retsu[binNo];
+
+    /// <summary>既定の13ビンのビン番号</summary>
+    private static readonly int[] ZENBIN = HyojunBins().Select(b => b.BinNo).ToArray();
 
     // ビン番号（既定の並び）
     private const int CEMENT = BIN_CEMENT;  // 判定基準 ±1%
@@ -52,6 +55,39 @@ public class TanniryoCalcKisokuTests
 
         Assert.Equal(2m, kekka.Sa[R(CEMENT)]);
         Assert.False(kekka.Gohi[R(CEMENT)]);
+    }
+
+    [Fact]
+    public void マイナスの差も丸めた後の差で判定する_切り捨てで合格()
+    {
+        // 差 -1.4% → 丸めて -1% → 判定基準 ±1% で合格
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 98.6m) }));
+
+        Assert.Equal(-1m, kekka.Sa[R(CEMENT)]);
+        Assert.Equal(1m, kekka.HanteiKijun[R(CEMENT)]);
+        Assert.True(kekka.Gohi[R(CEMENT)]);
+    }
+
+    [Fact]
+    public void マイナスの差も丸めた後の差で判定する_切り上げで不合格()
+    {
+        // 差 -1.5% → 丸めて -2% → 不合格（四捨五入。0 から遠い方へ丸める）
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 98.5m) }));
+
+        Assert.Equal(-2m, kekka.Sa[R(CEMENT)]);
+        Assert.False(kekka.Gohi[R(CEMENT)]);
+    }
+
+    [Fact]
+    public void マイナスの差のちょうど半分は0から遠い方へ丸めて合格()
+    {
+        // 差 -0.5% → 丸めて -1% → 判定基準 ±1% で合格
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 200.0m, 199.0m) }));
+
+        Assert.Equal(-1m, kekka.Sa[R(CEMENT)]);
+        Assert.True(kekka.Gohi[R(CEMENT)]);
+        var sa = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.Sa);
+        Assert.Equal("-1%", sa.Atai[R(CEMENT)]);
     }
 
     [Fact]
@@ -227,7 +263,7 @@ public class TanniryoCalcKisokuTests
     }
 
     [Fact]
-    public void 未使用のビンは列を残して空欄()
+    public void 未使用のビンは列に入れず空欄()
     {
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100m, 100m), D(SAI1, 100m, 100m, 3m) }, bins: HyojunBins(CEMENT, SAI1)));
 
@@ -259,7 +295,7 @@ public class TanniryoCalcKisokuTests
     [Fact]
     public void 既定のビンの並びと帳票の列の対応()
     {
-        var map = TanniryoCalc.GetBinRetsu(HyojunBins());
+        var map = TanniryoCalc.GetBinRetsu(HyojunBins(), ZENBIN).Retsu;
 
         Assert.Equal(13, map.Count);
         Assert.Equal(RETSU_SO1, map[BIN_SO1]);
@@ -294,18 +330,20 @@ public class TanniryoCalcKisokuTests
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(13, 100m, 101m), D(10, 50m, 50m), D(9, 200m, 200m, 2.0m), D(1, 1.5m, 1.5m) },
             bins: bins));
 
-        // 見出しは材料区分と区分の中のビン番号順で決める（ビンの材料名は使わない）
+        // 見出しは配合表の列の名前（ビンの材料名は使わない）
         Assert.Equal(new[] { "セメント", "混和材①", "混和材②", "水", "細骨材①", "細骨材②", "細骨材③", "細骨材計",
             "粗骨材①", "粗骨材②", "粗骨材③", "粗骨材計", "混和剤①", "混和剤②", "混和剤③" }, kekka.Retsu.Select(r => r.Midashi));
         Assert.Equal(100.0m, kekka.TanniA[RETSU_CEMENT]);
         Assert.Equal(1m, kekka.Sa[RETSU_CEMENT]);
         Assert.Equal(50.0m, kekka.TanniA[RETSU_MIZU]);
-        Assert.Equal(200.0m, kekka.TanniA[RETSU_SAI3]);
+        // 細骨材は値のあるビン 9 だけなので細骨材①に詰める
+        Assert.Equal(9, kekka.Retsu[RETSU_SAI1].BinNo);
+        Assert.Equal(200.0m, kekka.TanniA[RETSU_SAI1]);
         Assert.Equal(200.0m, kekka.TanniA[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
-        Assert.Equal(2.0m, kekka.HyomensuiRitsuHeikin[RETSU_SAI3]);
+        Assert.Equal(2.0m, kekka.HyomensuiRitsuHeikin[RETSU_SAI1]);
         Assert.Equal(1.5m, kekka.TanniA[RETSU_EKI1]);
         // 水の戻し量は骨材の戻し量から出す
-        Assert.Equal(-kekka.ModoshiRyo[RETSU_SAI3], kekka.ModoshiRyo[RETSU_MIZU]);
+        Assert.Equal(-kekka.ModoshiRyo[RETSU_SAI1], kekka.ModoshiRyo[RETSU_MIZU]);
     }
 
     [Fact]
@@ -324,7 +362,7 @@ public class TanniryoCalcKisokuTests
         var ato = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100m, 100m) }, bins: bins));
 
         Assert.Equal(mae.Retsu.Select(r => r.Midashi), ato.Retsu.Select(r => r.Midashi));
-        Assert.Equal("粗骨材①", ato.Retsu[R(SO1)].Midashi);
+        Assert.Equal("粗骨材①", ato.Retsu[RETSU_SO1].Midashi);
         Assert.DoesNotContain(ato.Retsu, r => r.Midashi.StartsWith("実際の材料名"));
     }
 
@@ -334,11 +372,11 @@ public class TanniryoCalcKisokuTests
         // 細骨材がビン 12、2、7 → 2 が細骨材①、7 が細骨材②、12 が細骨材③
         var bins = new[]
         {
-            new BinJoho(12, 4, "山砂", 0, 1, true), new BinJoho(2, 4, "陸砂", 0, 1, false), new BinJoho(7, 4, "砕砂", 0, 1, true),
+            new BinJoho(12, 4, "山砂", 0, 1, true), new BinJoho(2, 4, "陸砂", 0, 1, true), new BinJoho(7, 4, "砕砂", 0, 1, true),
             new BinJoho(5, 1, "普通ポルトランド", 0, 1, true),
         };
 
-        var mei = TanniryoCalc.GetBinRetsuMei(bins);
+        var mei = TanniryoCalc.GetBinRetsuMei(bins, new[] { 12, 2, 7, 5 });
 
         Assert.Equal("細骨材①", mei[2]);
         Assert.Equal("細骨材②", mei[7]);
@@ -358,7 +396,7 @@ public class TanniryoCalcKisokuTests
             new BinJoho(5, 1, "セメント", 0, 1, true),
         };
 
-        var map = TanniryoCalc.GetBinRetsu(bins);
+        var map = TanniryoCalc.GetBinRetsu(bins, new[] { 12, 2, 7, 5 }).Retsu;
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(2, 10m, 10m), D(7, 20m, 20m), D(12, 30m, 30m) }, bins: bins));
 
         Assert.Equal(RETSU_SAI1, map[2]);
@@ -368,9 +406,9 @@ public class TanniryoCalcKisokuTests
         Assert.Equal(10.0m, kekka.TanniA[RETSU_SAI1]);
         Assert.Equal(20.0m, kekka.TanniA[RETSU_SAI2]);
         Assert.Equal(30.0m, kekka.TanniA[RETSU_SAI3]);
-        // ビンのない列は空欄で、見出しもない
+        // ビンのない列は空欄（見出しは配合表の列の名前のまま）
         Assert.False(kekka.Retsu[RETSU_MIZU].Shiyo);
-        Assert.Equal("", kekka.Retsu[RETSU_MIZU].Midashi);
+        Assert.Equal("水", kekka.Retsu[RETSU_MIZU].Midashi);
     }
 
     [Fact]
@@ -384,11 +422,12 @@ public class TanniryoCalcKisokuTests
             new BinJoho(4, 0, "区分なし", 0, 1, true),
         };
 
-        var map = TanniryoCalc.GetBinRetsu(bins);
+        var taio = TanniryoCalc.GetBinRetsu(bins, new[] { 9, 3, 4 });
 
-        Assert.Equal(RETSU_CEMENT, map[3]);
-        Assert.False(map.ContainsKey(9));
-        Assert.False(map.ContainsKey(4));
+        Assert.Equal(RETSU_CEMENT, taio.Retsu[3]);
+        Assert.False(taio.Retsu.ContainsKey(9));
+        Assert.False(taio.Retsu.ContainsKey(4));
+        Assert.Equal(new[] { 9 }, taio.AfureBinNo);
     }
 
     [Theory]

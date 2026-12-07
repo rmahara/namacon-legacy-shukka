@@ -27,30 +27,12 @@ namespace LegacyShukka.Master
 
             /// <summary>ビン記号（例: G1）</summary>
             public string BinKigo { get; set; } = "";
-
-            /// <summary>比率（%）。空欄は null</summary>
-            public decimal? Hiritsu { get; set; }
         }
 
         /// <summary>ビン記号の入力が正しいか（必須、半角英数字 5 文字以内）</summary>
         internal static bool IsBinKigoOk(string text)
         {
             return BinKigoRegex.IsMatch(text.Trim());
-        }
-
-        /// <summary>比率の入力が正しいか（空欄、または 0 より大きく 100 以下の小数1桁までの数値なら true）</summary>
-        internal static bool IsHiritsuOk(string text)
-        {
-            if (!NyuryokuCheck.IsHissu(text))
-            {
-                return true;
-            }
-            if (!NyuryokuCheck.IsSuchi(text, KETA_HIRITSU_SEISU, KETA_HIRITSU_SHOSU))
-            {
-                return false;
-            }
-            decimal hiritsu = NyuryokuCheck.ToDecimal(text);
-            return hiritsu > 0m && hiritsu <= HIRITSU_GOKEI;
         }
 
         /// <summary>材料区分のコンボボックス用の一覧（"1 セメント" など）</summary>
@@ -70,7 +52,7 @@ namespace LegacyShukka.Master
         internal static DataTable GetIchiran()
         {
             var dt = DbAccess.Query(
-                "SELECT BIN_NO, BIN_KIGO, ZAIRYO_KBN, ZAIRYO_MEI, HIRITSU, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG " +
+                "SELECT BIN_NO, BIN_KIGO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG " +
                 "FROM M_BIN ORDER BY BIN_NO");
             dt.Columns.Add("ZAIRYO_KBN_MEI", typeof(string));
             dt.Columns.Add("SHIYO_MEI", typeof(string));
@@ -112,9 +94,9 @@ namespace LegacyShukka.Master
                 }
                 string sql = isSonzai
                     ? "UPDATE M_BIN SET ZAIRYO_KBN = @ZAIRYO_KBN, ZAIRYO_MEI = @ZAIRYO_MEI, KEIRYO_KETA = @KEIRYO_KETA, " +
-                      "TANNI_KETA = @TANNI_KETA, SHIYO_FLG = @SHIYO_FLG, BIN_KIGO = @BIN_KIGO, HIRITSU = @HIRITSU WHERE BIN_NO = @BIN_NO"
-                    : "INSERT INTO M_BIN (BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG, BIN_KIGO, HIRITSU) " +
-                      "VALUES (@BIN_NO, @ZAIRYO_KBN, @ZAIRYO_MEI, @KEIRYO_KETA, @TANNI_KETA, @SHIYO_FLG, @BIN_KIGO, @HIRITSU)";
+                      "TANNI_KETA = @TANNI_KETA, SHIYO_FLG = @SHIYO_FLG, BIN_KIGO = @BIN_KIGO WHERE BIN_NO = @BIN_NO"
+                    : "INSERT INTO M_BIN (BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG, BIN_KIGO) " +
+                      "VALUES (@BIN_NO, @ZAIRYO_KBN, @ZAIRYO_MEI, @KEIRYO_KETA, @TANNI_KETA, @SHIYO_FLG, @BIN_KIGO)";
                 DbAccess.Execute(cn, tran, sql,
                     DbAccess.P("@BIN_NO", data.BinNo),
                     DbAccess.P("@ZAIRYO_KBN", data.ZairyoKbn),
@@ -122,61 +104,8 @@ namespace LegacyShukka.Master
                     DbAccess.P("@KEIRYO_KETA", data.KeiryoKeta),
                     DbAccess.P("@TANNI_KETA", data.TanniKeta),
                     DbAccess.P("@SHIYO_FLG", data.IsShiyo ? 1 : 0),
-                    DbAccess.P("@BIN_KIGO", data.BinKigo.Trim()),
-                    DbAccess.P("@HIRITSU", data.Hiritsu));
+                    DbAccess.P("@BIN_KIGO", data.BinKigo.Trim()));
             });
-        }
-
-        /// <summary>
-        /// 比率の合計の確認のメッセージを返す。確認がいらないときは null。
-        /// 登録するビンの材料区分で、使用中のビンの比率（登録する値で置き換えたもの）の合計が 100 でなければ知らせる。
-        /// 材料区分を変えるときは、元の区分に残るビンの比率の合計も確かめる。
-        /// 比率が1つもない区分は、配合情報で入力値をそのまま写すので確認しない
-        /// </summary>
-        internal static string? GetHiritsuGokeiKakunin(BinData data)
-        {
-            var msg = new List<string>();
-            decimal? kongo = data.IsShiyo ? data.Hiritsu : null;
-            string? saki = GetKbnHiritsuGokeiKakunin(data.ZairyoKbn, data.BinNo, kongo);
-            if (saki != null)
-            {
-                msg.Add(saki);
-            }
-            int? motoKbn = DbAccess.ToInt(DbAccess.Scalar("SELECT ZAIRYO_KBN FROM M_BIN WHERE BIN_NO = @BIN_NO",
-                DbAccess.P("@BIN_NO", data.BinNo)));
-            if (motoKbn != null && motoKbn != data.ZairyoKbn)
-            {
-                // 元の区分からはこのビンが抜ける
-                string? moto = GetKbnHiritsuGokeiKakunin(motoKbn.Value, data.BinNo, null);
-                if (moto != null)
-                {
-                    msg.Add(moto);
-                }
-            }
-            return msg.Count == 0 ? null : string.Join("\n", msg);
-        }
-
-        /// <summary>
-        /// 1 つの材料区分の比率の合計の確認のメッセージ（確認がいらないときは null）。
-        /// binNo のビンは DB の値の代わりに hiritsu（null はそのビンの比率を数えない）で数える
-        /// </summary>
-        private static string? GetKbnHiritsuGokeiKakunin(int kbn, int binNo, decimal? hiritsu)
-        {
-            DataTable dt = DbAccess.Query(
-                "SELECT HIRITSU FROM M_BIN WHERE ZAIRYO_KBN = @ZAIRYO_KBN AND BIN_NO <> @BIN_NO AND SHIYO_FLG = 1 AND HIRITSU IS NOT NULL",
-                DbAccess.P("@ZAIRYO_KBN", kbn), DbAccess.P("@BIN_NO", binNo));
-            var list = dt.Rows.Cast<DataRow>().Select(r => DbAccess.ToDecimal(r["HIRITSU"]) ?? 0m).ToList();
-            if (hiritsu != null)
-            {
-                list.Add(hiritsu.Value);
-            }
-            if (list.Count == 0 || list.Sum() == HIRITSU_GOKEI)
-            {
-                return null;
-            }
-            string mei = ZairyoKbn.GetMei(kbn);
-            return mei + "の比率の合計が100になっていません（使用中のビンの合計 " + list.Sum().ToString("0.#") + "）。\n" +
-                   "このままでは、配合情報で" + mei + "の単位量を「配合表単位量に反映」できません。";
         }
 
         /// <summary>
@@ -201,7 +130,7 @@ namespace LegacyShukka.Master
 
         /// <summary>
         /// 材料区分のビンの数が上限（帳票のその区分の列の数）を超えるときのエラーメッセージを返す。超えないときは null。
-        /// 使用を外したビンも数に入れる（帳票の列を取るため）
+        /// 使用を外したビンも数に入れる（使用に戻したときに、その区分のビンを全部使う配合が帳票の列に入りきるように）
         /// </summary>
         internal static string? GetKbnJogenError(BinData data)
         {

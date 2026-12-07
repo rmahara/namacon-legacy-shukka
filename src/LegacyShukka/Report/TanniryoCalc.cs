@@ -11,8 +11,8 @@ namespace LegacyShukka.Report;
 /// ・Sakusei: Yomikomi と Keisan をまとめて行う
 /// 帳票の列は15列（材料13列＋細骨材計＋粗骨材計）で、並びは配合表の順の
 /// セメント、混和材①②、水、細骨材①②③、細骨材計、粗骨材①②③、粗骨材計、混和剤①②③。
-/// どの列に入るかは M_BIN の材料区分で決め、区分の中はビン番号の小さい順に①②③とする
-/// （ビン番号は貯蔵ビンの並びで、配合表の順とは別）
+/// どの列に入るかは M_BIN の材料区分で決め、区分の中は配合ごとに、使うビンをビン番号の小さい順に①②③へ詰める
+/// （GetBinRetsu。ビン番号は貯蔵ビンの並びで、配合表の順とは別）
 /// </summary>
 public static class TanniryoCalc
 {
@@ -98,11 +98,13 @@ public static class TanniryoCalc
     }
 
     /// <summary>
-    /// ビン番号 → 配合表の列の名前（例: 粗骨材①）の対応。列の対応は GetBinRetsu と同じ（使用を外したビンも順番に数える）
+    /// 配合のビン番号 → 配合表の列の名前（例: 粗骨材①）の対応。列の詰め方は GetBinRetsu と同じ
     /// </summary>
-    public static IReadOnlyDictionary<int, string> GetBinRetsuMei(IEnumerable<BinJoho> bins)
+    /// <param name="bins">M_BIN の内容</param>
+    /// <param name="haigoBinNos">配合で使うビン（単位量があるビン）の番号</param>
+    public static IReadOnlyDictionary<int, string> GetBinRetsuMei(IEnumerable<BinJoho> bins, IEnumerable<int> haigoBinNos)
     {
-        return GetBinRetsu(bins).ToDictionary(kv => kv.Key, kv => RETSU_MEI[kv.Value]);
+        return GetBinRetsu(bins, haigoBinNos).Retsu.ToDictionary(kv => kv.Key, kv => RETSU_MEI[kv.Value]);
     }
 
     /// <summary>
@@ -114,29 +116,43 @@ public static class TanniryoCalc
     }
 
     /// <summary>
-    /// ビン番号 → 帳票の列の位置（0〜14）の対応を作る。
-    /// 材料区分で列の範囲を決め、区分の中はビン番号の小さい順に①②③の列に入れる。
-    /// 使用を外したビンも列を取る（列の位置がビンの使用の有無で変わらないように）。
-    /// 区分が不正なビンと、区分の上限を超えたビン（番号の大きい方）は対応に入れない
+    /// 配合ごとに、ビン番号 → 帳票の列の位置（0〜14）の対応を作る（列を詰める）。
+    /// 材料区分で列の範囲を決め、区分の中は、配合で使うビンをビン番号の小さい順に①②③へ詰め、
+    /// その後ろに、配合にないのに値があるビン（動荷重だけにあるビン）をビン番号の小さい順に足す。
+    /// 例: 細骨材が S1 と S3 の配合なら 細骨材① ＝ S1、細骨材② ＝ S3。
+    /// 使用を外したビン、M_BIN にないビン、区分が不正なビンは列に入れない。
+    /// 区分の列の数を超えたビンは列に入れず、AfureBinNo に返す（エラーにはしない）
     /// </summary>
     /// <param name="bins">M_BIN の内容</param>
-    public static IReadOnlyDictionary<int, int> GetBinRetsu(IEnumerable<BinJoho> bins)
+    /// <param name="haigoBinNos">配合で使うビン（単位量があるビン）の番号</param>
+    /// <param name="tsuikaBinNos">配合のビンの後ろに足すビン（動荷重に値があるビン）の番号。配合にあるビンは無視する</param>
+    public static BinRetsuTaio GetBinRetsu(IEnumerable<BinJoho> bins, IEnumerable<int> haigoBinNos, IEnumerable<int>? tsuikaBinNos = null)
     {
         ArgumentNullException.ThrowIfNull(bins);
+        ArgumentNullException.ThrowIfNull(haigoBinNos);
+        var binByNo = bins.Where(b => b.Shiyo && KBN_RETSU.ContainsKey(b.ZairyoKbn))
+            .GroupBy(b => b.BinNo).ToDictionary(g => g.Key, g => g.First());
+        var haigo = haigoBinNos.Where(binByNo.ContainsKey).Distinct().OrderBy(n => n).ToList();
+        var tsuika = (tsuikaBinNos ?? Enumerable.Empty<int>())
+            .Where(n => binByNo.ContainsKey(n) && !haigo.Contains(n)).Distinct().OrderBy(n => n);
+
         var taio = new Dictionary<int, int>();
-        foreach (var kbn in bins.GroupBy(b => b.ZairyoKbn))
+        var afure = new List<int>();
+        var tsumetaSu = new Dictionary<int, int>();   // 材料区分 → 詰めた列の数
+        foreach (int binNo in haigo.Concat(tsuika))
         {
-            if (!KBN_RETSU.TryGetValue(kbn.Key, out int[]? retsu))
+            int kbn = binByNo[binNo].ZairyoKbn;
+            int[] retsu = KBN_RETSU[kbn];
+            int n = tsumetaSu.GetValueOrDefault(kbn);
+            if (n >= retsu.Length)
             {
+                afure.Add(binNo);
                 continue;
             }
-            int[] binNos = kbn.Select(b => b.BinNo).Distinct().OrderBy(n => n).Take(retsu.Length).ToArray();
-            for (int i = 0; i < binNos.Length; i++)
-            {
-                taio.TryAdd(binNos[i], retsu[i]);
-            }
+            taio[binNo] = retsu[n];
+            tsumetaSu[kbn] = n + 1;
         }
-        return taio;
+        return new BinRetsuTaio(taio, afure);
     }
     /// <summary>骨材（細骨材・粗骨材）の材料区分なら true</summary>
     public static bool IsKotsuzai(int zairyoKbn)
@@ -299,12 +315,14 @@ public static class TanniryoCalc
     {
         ArgumentNullException.ThrowIfNull(nyuryoku);
 
-        IReadOnlyDictionary<int, int> binRetsu = GetBinRetsu(nyuryoku.Bins);
+        // 列は伝票の配合ごとに詰める。配合にないのに動荷重に値があるビンは配合のビンの後ろに足す
+        BinRetsuTaio taio = GetBinRetsu(nyuryoku.Bins,
+            nyuryoku.HaigoTanni.Where(h => h.TanniRyo != null).Select(h => h.BinNo),
+            nyuryoku.Dokaju.Where(HasAtai).Select(d => d.BinNo));
+        IReadOnlyDictionary<int, int> binRetsu = taio.Retsu;
         IReadOnlyList<TanniryoRetsuJoho> retsu = MakeRetsu(nyuryoku.Bins, binRetsu);
-        // 列のないビン（M_BIN にない・区分が不正・区分の上限を超えた）と未使用のビンは使わない
-        var dokaju = nyuryoku.Dokaju
-            .Where(d => binRetsu.TryGetValue(d.BinNo, out int idx) && retsu[idx].Shiyo)
-            .ToList();
+        // 列のないビン（M_BIN にない・区分が不正・未使用・区分の列に入りきらない）は使わない
+        var dokaju = nyuryoku.Dokaju.Where(d => binRetsu.ContainsKey(d.BinNo)).ToList();
         var batchNos = nyuryoku.Dokaju.Select(d => d.BatchNo).Distinct().OrderBy(n => n).ToList();
 
         var hyomensui = MakeBatchGyo(nyuryoku.Dokaju, dokaju, batchNos, binRetsu,
@@ -345,12 +363,52 @@ public static class TanniryoCalc
             ModoshiGo = modoshiGo,
             GyakusanGo = modoshiGo.ToArray(),   // 逆算後は表面水戻し後と同じ値
             GosaInjiKeta = nyuryoku.GosaInjiKeta,
+            Keikoku = MakeKeikoku(nyuryoku, taio),
         };
     }
 
     /// <summary>
-    /// 15列の列情報を作る。ビンが入らない列は空欄（未使用。見出しもなし）。
-    /// 見出しは配合表の列の名前（GetRetsuMei。例: 粗骨材①）で、ビンの材料名（実際の材料名）は使わない
+    /// 動荷重の行に値（設定値か計量値）があれば true。表面水率だけでは値があるとしない（設計書の「値（設定値か計量値）」）
+    /// </summary>
+    private static bool HasAtai(DokajuJoho d)
+    {
+        return d.SetteiChi != null || d.KeiryoChi != null;
+    }
+
+    /// <summary>
+    /// 動荷重に値があるのに帳票に出さないビンの警告。区分の列に入りきらないビンと、計量ビンマスタで未使用のビン。
+    /// どちらも計・〔A〕〔B〕・判定に入らないので、プレビューを開くときに知らせる
+    /// </summary>
+    private static List<string> MakeKeikoku(TanniryoNyuryoku nyuryoku, BinRetsuTaio taio)
+    {
+        var list = taio.AfureBinNo.Select(n => AfureKeikoku(nyuryoku.Bins, n)).ToList();
+        var mishiyo = nyuryoku.Bins.Where(b => !b.Shiyo).Select(b => b.BinNo).ToHashSet();
+        list.AddRange(nyuryoku.Dokaju.Where(d => mishiyo.Contains(d.BinNo) && HasAtai(d))
+            .Select(d => d.BinNo).Distinct().OrderBy(n => n)
+            .Select(n => MishiyoKeikoku(nyuryoku.Bins, n)));
+        return list;
+    }
+
+    /// <summary>計量ビンマスタで未使用のビンの警告</summary>
+    private static string MishiyoKeikoku(IReadOnlyList<BinJoho> bins, int binNo)
+    {
+        string kbnMei = ZairyoKbn.GetMei(bins.First(b => b.BinNo == binNo).ZairyoKbn);
+        return "ビン " + binNo.ToString(CultureInfo.InvariantCulture) + (kbnMei.Length > 0 ? "（" + kbnMei + "）" : "")
+            + "は計量ビンマスタで未使用のため、帳票に出していません。";
+    }
+
+    /// <summary>区分の列に入りきらなかったビンの警告</summary>
+    private static string AfureKeikoku(IReadOnlyList<BinJoho> bins, int binNo)
+    {
+        int kbn = bins.First(b => b.BinNo == binNo).ZairyoKbn;
+        string kbnMei = ZairyoKbn.GetMei(kbn);
+        return "ビン " + binNo.ToString(CultureInfo.InvariantCulture) + "（" + kbnMei + "）は" + kbnMei + "の列（"
+            + GetBinSuMax(kbn).ToString(CultureInfo.InvariantCulture) + "列）に入りきらないため、帳票に出していません。";
+    }
+
+    /// <summary>
+    /// 15列の列情報を作る。ビンが入らない列（その配合で使わない列）は空欄（未使用）。
+    /// 見出しは配合表の列の名前（GetRetsuMei。例: 粗骨材①）で、ビンが入らない列も同じ名前にする。ビンの材料名（実際の材料名）は使わない
     /// </summary>
     private static IReadOnlyList<TanniryoRetsuJoho> MakeRetsu(IReadOnlyList<BinJoho> bins, IReadOnlyDictionary<int, int> binRetsu)
     {
@@ -363,7 +421,7 @@ public static class TanniryoCalc
         }
         for (int idx = 0; idx < RETSU_SU; idx++)
         {
-            list[idx] ??= new TanniryoRetsuJoho(idx, null, 0, "", false, false, DEFAULT_KEIRYO_KETA, DEFAULT_TANNI_KETA);
+            list[idx] ??= new TanniryoRetsuJoho(idx, null, 0, RETSU_MEI[idx], false, false, DEFAULT_KEIRYO_KETA, DEFAULT_TANNI_KETA);
         }
         list[RETSU_SAIKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SAIKOTSUZAI_KEI, KBN_SAIKOTSUZAI, RETSU_MEI[RETSU_SAIKOTSUZAI_KEI], list);
         list[RETSU_SOKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SOKOTSUZAI_KEI, KBN_SOKOTSUZAI, RETSU_MEI[RETSU_SOKOTSUZAI_KEI], list);
@@ -549,7 +607,7 @@ public static class TanniryoCalc
         return go;
     }
 
-    /// <summary>配合計画値と骨材の混合比率を列に並べる</summary>
+    /// <summary>配合計画値と混合比率（全部の材料。配合情報で入力した比率）を列に並べる</summary>
     private static (decimal?[] KongoHiritsu, decimal?[] HaigoKeikaku) HaigoTanni(
         IReadOnlyList<TanniryoRetsuJoho> retsu, IReadOnlyDictionary<int, int> binRetsu, IReadOnlyList<HaigoTanniJoho> haigoTanni)
     {
@@ -645,7 +703,7 @@ public static class TanniryoCalc
         var tanniKeta = k.Retsu.Select(r => r.TanniKeta).ToArray();
         var gyo = new List<TanniryoInjiGyo>();
 
-        gyo.Add(Gyo(TanniryoGyoShubetsu.KongoHiritsu, "骨材の混合比率", "", k.KongoHiritsu.Select(FormatNormal)));
+        gyo.Add(Gyo(TanniryoGyoShubetsu.KongoHiritsu, "混合比率", "", k.KongoHiritsu.Select(FormatNormal)));
         gyo.Add(Gyo(TanniryoGyoShubetsu.HaigoKeikakuChi, "配合計画値（単位量）", "", Suchi(k.HaigoKeikakuChi, keiryoKeta)));
 
         // 「nバッチ目」はバッチ数（T_DOKAJU.BATCH_NO。その伝票の中の番号）の値をそのまま出す。当日累計バッチ数は帳票には出さない

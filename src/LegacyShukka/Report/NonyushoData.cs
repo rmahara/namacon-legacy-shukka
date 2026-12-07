@@ -212,7 +212,7 @@ public sealed class NonyushoData
             Slump = Moji(n.Slump),
             SaidaiSunpo = Moji(n.SaidaiSunpo),
             CementKigo = go.Length >= YOBIKATA_GO_SU_CEMENT_ARI ? go[^1] : "",
-            HaigoRetsu = MakeHaigoRetsu(n.Bins, keikaku),
+            HaigoRetsu = MakeHaigoRetsu(n.Bins, n.HaigoTanni, keikaku),
             MizuCementHi = Moji(KeisanMizuCementHi(keikaku[TanniryoRetsu.MIZU], keikaku[TanniryoRetsu.CEMENT]), KETA_HI),
             MizuKetsugozaiHi = Moji(KeisanMizuKetsugozaiHi(
                 keikaku[TanniryoRetsu.MIZU], keikaku[TanniryoRetsu.CEMENT],
@@ -275,17 +275,23 @@ public sealed class NonyushoData
     }
 
     /// <summary>
-    /// 帳票の列（15列）ごとの配合計画値。列の割り付けは単位量計量印字記録と同じ（TanniryoCalc.GetBinRetsu）。
-    /// 使用を外したビンと、単位量がないビンは null
+    /// 配合のビン番号 → 帳票の列の位置。単位量計量印字記録と同じ詰め方（TanniryoCalc.GetBinRetsu）で、配合で使うビンだけを詰める
+    /// </summary>
+    private static IReadOnlyDictionary<int, int> GetHaigoBinRetsu(IReadOnlyList<BinJoho> bins, IReadOnlyList<HaigoTanniJoho> haigoTanni)
+    {
+        return TanniryoCalc.GetBinRetsu(bins, haigoTanni.Where(t => t.TanniRyo != null).Select(t => t.BinNo)).Retsu;
+    }
+
+    /// <summary>
+    /// 帳票の列（15列）ごとの配合計画値。使用を外したビンと、単位量がないビンは null
     /// </summary>
     private static decimal?[] GetHaigoKeikaku(IReadOnlyList<BinJoho> bins, IReadOnlyList<HaigoTanniJoho> haigoTanni)
     {
-        IReadOnlyDictionary<int, int> binRetsu = TanniryoCalc.GetBinRetsu(bins);
-        var shiyo = bins.Where(b => b.Shiyo).Select(b => b.BinNo).ToHashSet();
+        IReadOnlyDictionary<int, int> binRetsu = GetHaigoBinRetsu(bins, haigoTanni);
         var keikaku = new decimal?[TanniryoCalc.RETSU_SU];
         foreach (HaigoTanniJoho t in haigoTanni)
         {
-            if (binRetsu.TryGetValue(t.BinNo, out int idx) && shiyo.Contains(t.BinNo))
+            if (binRetsu.TryGetValue(t.BinNo, out int idx))
             {
                 keikaku[idx] = t.TanniRyo;
             }
@@ -294,12 +300,13 @@ public sealed class NonyushoData
     }
 
     /// <summary>
-    /// 配合表の13列。見出しは配合表の列の名前（TanniryoCalc.GetRetsuMei。例: 粗骨材①）で、
-    /// 材料区分と区分の中のビン番号の順番で決まる（ビンの材料名は使わない。ビンのない列も同じ名前）
+    /// 配合表の13列。見出しは配合表の列の名前（TanniryoCalc.GetRetsuMei。例: 粗骨材①）で、ビンのない列も同じ名前（値は空欄）。
+    /// 区分の中は配合で使うビンをビン番号の順に①②③へ詰める（ビンの材料名は使わない）
     /// </summary>
-    private static IReadOnlyList<NonyushoHaigoRetsu> MakeHaigoRetsu(IReadOnlyList<BinJoho> bins, decimal?[] keikaku)
+    private static IReadOnlyList<NonyushoHaigoRetsu> MakeHaigoRetsu(
+        IReadOnlyList<BinJoho> bins, IReadOnlyList<HaigoTanniJoho> haigoTanni, decimal?[] keikaku)
     {
-        IReadOnlyDictionary<int, int> binRetsu = TanniryoCalc.GetBinRetsu(bins);
+        IReadOnlyDictionary<int, int> binRetsu = GetHaigoBinRetsu(bins, haigoTanni);
         var binByRetsu = binRetsu.ToDictionary(kv => kv.Value, kv => bins.First(b => b.BinNo == kv.Key));
         return HAIGO_RETSU
             .Select(retsu =>

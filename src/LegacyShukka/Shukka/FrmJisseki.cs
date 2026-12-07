@@ -468,13 +468,14 @@ namespace LegacyShukka.Shukka
         /// </summary>
         internal static DataTable GetIchiran(string shukkaBi)
         {
-            return DbAccess.Query(
+            // 小数の列（TEXT）は一覧の書式（0.00）が効くよう decimal の列にする
+            return DbAccess.ToSuchiRetsu(DbAccess.Query(
                 "SELECT J.SHUKKA_NO, J.SHUKKA_BI, J.YOTEI_NO, J.KEIYAKU_CD, K.SEKOSHA_MEI, K.GENBA_MEI, J.HAIGO_NO, J.SHA_BAN, " +
                 "J.SEIZO_RYO, J.RUIKEI_DAISU, J.HATSU_JIKOKU " +
                 "FROM T_JISSEKI J LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = J.KEIYAKU_CD " +
                 "WHERE J.SHUKKA_BI = @SHUKKA_BI " +
                 "ORDER BY J.HATSU_JIKOKU, J.SHUKKA_NO",
-                DbAccess.P("@SHUKKA_BI", shukkaBi));
+                DbAccess.P("@SHUKKA_BI", shukkaBi)), "SEIZO_RYO");
         }
 
         /// <summary>実績がある最新の出荷日（yyyy-MM-dd）。実績がなければ空文字。動荷重の画面でも使う</summary>

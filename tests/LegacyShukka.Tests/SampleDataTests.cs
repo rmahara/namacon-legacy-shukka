@@ -21,7 +21,7 @@ public sealed class SampleDataTests : GamenTestBase
         return DbAccess.Query(
             "SELECT J.SHUKKA_BI, J.HATSU_JIKOKU, D.SHUKKA_NO, D.BATCH_NO, " +
             "MIN(D.RUIKEI_BATCH_NO) AS RUIKEI_MIN, MAX(D.RUIKEI_BATCH_NO) AS RUIKEI_MAX, " +
-            "MIN(D.KEIRYO_JIKOKU) AS JIKOKU_MIN, MAX(D.KEIRYO_JIKOKU) AS JIKOKU_MAX, MIN(D.NERI_RYO) AS NERI_RYO " +
+            "MIN(D.KEIRYO_JIKOKU) AS JIKOKU_MIN, MAX(D.KEIRYO_JIKOKU) AS JIKOKU_MAX, MIN(CAST(D.NERI_RYO AS NUMERIC)) AS NERI_RYO " +
             "FROM T_DOKAJU D JOIN T_JISSEKI J ON J.SHUKKA_NO = D.SHUKKA_NO " +
             "GROUP BY J.SHUKKA_BI, J.HATSU_JIKOKU, D.SHUKKA_NO, D.BATCH_NO " +
             "ORDER BY J.SHUKKA_BI, MIN(D.KEIRYO_JIKOKU)").Rows.Cast<DataRow>().ToList();
@@ -107,7 +107,7 @@ public sealed class SampleDataTests : GamenTestBase
             string.CompareOrdinal(DbAccess.ToStr(r["JIKOKU_MIN"]), DbAccess.ToStr(r["HATSU_JIKOKU"])) < 0,
             r["SHUKKA_NO"] + " " + r["JIKOKU_MIN"] + " " + r["HATSU_JIKOKU"]));
         var seizo = DbAccess.Query(
-            "SELECT J.SHUKKA_NO, J.SEIZO_RYO, (SELECT SUM(B.NERI_RYO) FROM (SELECT DISTINCT BATCH_NO, NERI_RYO FROM T_DOKAJU " +
+            "SELECT J.SHUKKA_NO, J.SEIZO_RYO, (SELECT SUM(CAST(B.NERI_RYO AS NUMERIC)) FROM (SELECT DISTINCT BATCH_NO, NERI_RYO FROM T_DOKAJU " +
             "WHERE SHUKKA_NO = J.SHUKKA_NO) B) AS NERI_KEI FROM T_JISSEKI J");
         Assert.All(seizo.Rows.Cast<DataRow>(), r =>
             Assert.Equal(DbAccess.ToDecimal(r["SEIZO_RYO"]), DbAccess.ToDecimal(r["NERI_KEI"])));
@@ -167,15 +167,14 @@ public sealed class SampleDataTests : GamenTestBase
     [InlineData("B02418")]
     [InlineData("A02418")]
     [InlineData("A01808")]
-    public void 配合の入力した単位量を反映すると登録済みの配合表単位量と使った比率になる(string haigoNo)
+    public void 配合の入力した単位量と比率を反映すると登録済みの配合表単位量になる(string haigoNo)
     {
         var rows = FrmHaigo.GetMeisai(haigoNo).Rows.Cast<DataRow>().ToList();
         var nyuryoku = rows.Select(r => new HaigoHanei.HaneiNyuryoku(
             DbAccess.ToInt(r["BIN_NO"]) ?? 0, DbAccess.ToInt(r["ZAIRYO_KBN"]) ?? 0, DbAccess.ToInt(r["KEIRYO_KETA"]) ?? 0,
-            DbAccess.ToDecimal(r["HIRITSU"]), DbAccess.ToDecimal(r["HAIGO_RYO"]))).ToList();
+            DbAccess.ToDecimal(r["KONGO_HIRITSU"]), DbAccess.ToDecimal(r["HAIGO_RYO"]))).ToList();
 
         Assert.Null(HaigoHanei.Hanei(nyuryoku, out var kekka));
         Assert.Equal(rows.Select(r => DbAccess.ToDecimal(r["TANNI_RYO"])).ToArray(), kekka.Select(k => k.TanniRyo).ToArray());
-        Assert.Equal(rows.Select(r => DbAccess.ToDecimal(r["KONGO_HIRITSU"])).ToArray(), kekka.Select(k => k.KongoHiritsu).ToArray());
     }
 }

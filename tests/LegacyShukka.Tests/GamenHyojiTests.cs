@@ -472,13 +472,13 @@ public sealed class GamenHyojiTests : GamenTestBase
         });
 
         Assert.Equal("613", cement);
-        Assert.Equal("6.131", konwazai);
+        Assert.Equal("6.13", konwazai);
     }
 
     [Fact]
     public void 動荷重はビンの桁を減らしても保存値の桁で表示し何も変えずに登録しても値が変わらない()
     {
-        // 混和剤①（ビン 11）の計量値の小数桁を 3 → 0 にする
+        // 混和剤①（ビン 11）の計量値の小数桁を 2 → 0 にする
         DbAccess.Execute("UPDATE M_BIN SET KEIRYO_KETA = 0 WHERE BIN_NO = 11");
         string settei = "";
         string keiryo = "";
@@ -502,13 +502,13 @@ public sealed class GamenHyojiTests : GamenTestBase
             batchData = frm.GetBatchData();
         });
 
-        // ビンの桁（0）と保存値の実際の小数桁（6.131 → 3、6.081 → 3）の大きい方で表示する
-        Assert.Equal("6.131", settei);
-        Assert.Equal("6.081", keiryo);
+        // ビンの桁（0）と保存値の実際の小数桁（6.13 → 2、6.08 → 2）の大きい方で表示する
+        Assert.Equal("6.13", settei);
+        Assert.Equal("6.08", keiryo);
         // 小数のない値はビンの桁（0）のまま
         Assert.Equal("613", cement);
         Assert.Null(error);
-        Assert.Equal(6.131m, hozon);
+        Assert.Equal(6.13m, hozon);
         // バッチ単位の値（計量時刻・練量）も表示したまま登録すれば変わらない
         Assert.NotNull(batchData);
         Assert.Equal("901-02", batchData!.ShukkaNo);

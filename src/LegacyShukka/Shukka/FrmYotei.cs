@@ -277,13 +277,14 @@ namespace LegacyShukka.Shukka
         /// <summary>一覧のデータ（出荷日・開始時刻・予定番号の順）。現場名と呼び方を付ける</summary>
         internal static DataTable GetIchiran()
         {
-            return DbAccess.Query(
+            // 小数の列（TEXT）は一覧の書式（0.00）が効くよう decimal の列にする
+            return DbAccess.ToSuchiRetsu(DbAccess.Query(
                 "SELECT Y.YOTEI_NO, Y.SHUKKA_BI, Y.KAISHI_JIKOKU, Y.KEIYAKU_CD, K.GENBA_MEI, Y.HAIGO_NO, H.YOBIKATA, " +
                 "Y.YOTEI_SURYO, Y.BIKO " +
                 "FROM T_YOTEI Y " +
                 "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = Y.KEIYAKU_CD " +
                 "LEFT JOIN M_HAIGO H ON H.HAIGO_NO = Y.HAIGO_NO " +
-                "ORDER BY Y.SHUKKA_BI, Y.KAISHI_JIKOKU, Y.YOTEI_NO");
+                "ORDER BY Y.SHUKKA_BI, Y.KAISHI_JIKOKU, Y.YOTEI_NO"), "YOTEI_SURYO");
         }
 
         /// <summary>予定番号が登録済みか</summary>

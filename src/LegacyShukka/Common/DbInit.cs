@@ -36,7 +36,7 @@ public static partial class DbInit
     }
 
     // ============================================================
-    // テーブル作成
+    // テーブル作成。小数の列は TEXT（decimal を文字で入れる。DbAccess.P）、整数の列（番号・桁・フラグ）は INTEGER
     // ============================================================
 
     private static readonly string[] CreateSql =
@@ -58,11 +58,12 @@ public static partial class DbInit
             SLUMP             INTEGER,
             SAIDAI_SUNPO      INTEGER,
             CEMENT_SHURUI     TEXT,
-            YOSEKI_WARIMASHI  REAL,
+            YOSEKI_WARIMASHI  TEXT,
             BIKO              TEXT,
-            SAIKOTSUZAI_RITSU REAL
+            SAIKOTSUZAI_RITSU TEXT
         )",
-        // 計量ビンマスタ。ZAIRYO_MEI はそのビンに入れている実際の材料名（「粗骨材①」のような配合表の列の名前は持たない）
+        // 計量ビンマスタ。ZAIRYO_MEI はそのビンに入れている実際の材料名（「粗骨材①」のような配合表の列の名前は持たない）。
+        // 骨材の比率は配合ごとに持つ（M_HAIGO_TANNI.KONGO_HIRITSU）ので、ビンには持たない
         @"CREATE TABLE IF NOT EXISTS M_BIN (
             BIN_NO       INTEGER NOT NULL PRIMARY KEY,
             ZAIRYO_KBN   INTEGER NOT NULL,
@@ -70,17 +71,16 @@ public static partial class DbInit
             KEIRYO_KETA  INTEGER NOT NULL DEFAULT 0,
             TANNI_KETA   INTEGER NOT NULL DEFAULT 1,
             SHIYO_FLG    INTEGER NOT NULL DEFAULT 1,
-            BIN_KIGO     TEXT,
-            HIRITSU      REAL
+            BIN_KIGO     TEXT
         )",
-        // 配合表単位量マスタ。HAIGO_RYO は配合情報で入力した単位量、TANNI_RYO はそれをビンの比率で分けた配合表単位量
-        // （帳票・納入書・設定値の計算はこちらを使う）、KONGO_HIRITSU は分けたときに使った比率の控え
+        // 配合表単位量マスタ。HAIGO_RYO は配合情報で入力した単位量、KONGO_HIRITSU は配合ごと・ビンごとに入力した比率（空欄可）、
+        // TANNI_RYO は HAIGO_RYO を比率で分けた配合表単位量（帳票・納入書・設定値の計算はこちらを使う）
         @"CREATE TABLE IF NOT EXISTS M_HAIGO_TANNI (
             HAIGO_NO       TEXT NOT NULL,
             BIN_NO         INTEGER NOT NULL,
-            HAIGO_RYO      REAL,
-            TANNI_RYO      REAL,
-            KONGO_HIRITSU  REAL,
+            HAIGO_RYO      TEXT,
+            TANNI_RYO      TEXT,
+            KONGO_HIRITSU  TEXT,
             PRIMARY KEY (HAIGO_NO, BIN_NO)
         )",
         // 出荷予定
@@ -89,7 +89,7 @@ public static partial class DbInit
             SHUKKA_BI      TEXT,
             KEIYAKU_CD     TEXT,
             HAIGO_NO       TEXT,
-            YOTEI_SURYO    REAL,
+            YOTEI_SURYO    TEXT,
             KAISHI_JIKOKU  TEXT,
             BIKO           TEXT
         )",
@@ -101,7 +101,7 @@ public static partial class DbInit
             KEIYAKU_CD    TEXT,
             HAIGO_NO      TEXT,
             SHA_BAN       TEXT,
-            SEIZO_RYO     REAL,
+            SEIZO_RYO     TEXT,
             RUIKEI_DAISU  INTEGER,
             HATSU_JIKOKU  TEXT
         )",
@@ -114,10 +114,10 @@ public static partial class DbInit
             BIN_NO           INTEGER NOT NULL,
             RUIKEI_BATCH_NO  INTEGER,
             KEIRYO_JIKOKU    TEXT,
-            NERI_RYO         REAL,
-            SETTEI_CHI       REAL,
-            KEIRYO_CHI       REAL,
-            HYOMENSUI_RITSU  REAL,
+            NERI_RYO         TEXT,
+            SETTEI_CHI       TEXT,
+            KEIRYO_CHI       TEXT,
+            HYOMENSUI_RITSU  TEXT,
             PRIMARY KEY (SHUKKA_NO, BATCH_NO, BIN_NO)
         )",
         // 設定
@@ -139,19 +139,21 @@ public static partial class DbInit
         {
             IkoBatchNo(cn, tran);
         }
-        AddRetsuIfNashi(cn, tran, "M_HAIGO", "SAIKOTSUZAI_RITSU", "REAL");
+        AddRetsuIfNashi(cn, tran, "M_HAIGO", "SAIKOTSUZAI_RITSU", "TEXT");
         if (AddRetsuIfNashi(cn, tran, "M_BIN", "BIN_KIGO", "TEXT"))
         {
             IkoBinKigo(cn, tran);
         }
-        AddRetsuIfNashi(cn, tran, "M_BIN", "HIRITSU", "REAL");
+        // ビンの比率（HIRITSU）の列はなくした（比率は配合ごとに KONGO_HIRITSU に持つ）。その列がある前の版の DB は列を残して読まない
         // 使用材料名（SHIYO_ZAIRYO_MEI）の列はなくした。その列がある前の版の DB は列を残して読まない（材料名も書き換えない）
-        if (AddRetsuIfNashi(cn, tran, "M_HAIGO_TANNI", "HAIGO_RYO", "REAL"))
+        if (AddRetsuIfNashi(cn, tran, "M_HAIGO_TANNI", "HAIGO_RYO", "TEXT"))
         {
             // 前の版は配合表単位量を直接入力していたので、その値を配合情報の入力値にする
             DbAccess.Execute(cn, tran, "UPDATE M_HAIGO_TANNI SET HAIGO_RYO = TANNI_RYO");
         }
         AddSetteiIfNashi(cn, tran, Settei.KEY_KOJO_MEI, KOJO_MEI_SHOKICHI, "帳票（納入書）の工場名");
+        // 列を足す移行の後に、小数の列が REAL の前の版のテーブルを TEXT の列で作り直す（DbInitIko.cs）
+        IkoSuchiText(cn, tran);
     }
 
     /// <summary>工場名（KOJO_MEI）の初期値（設計書 7-2）</summary>

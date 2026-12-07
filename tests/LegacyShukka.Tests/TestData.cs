@@ -37,7 +37,7 @@ internal static class TestData
     public const int RETSU_EKI2 = 13;
     public const int RETSU_EKI3 = 14;
 
-    /// <summary>M_BIN の初期データと同じ13ビン</summary>
+    /// <summary>M_BIN の初期データと同じ13ビン（計量値の小数桁は水 1、混和剤 2、ほか 0）</summary>
     public static IReadOnlyList<BinJoho> HyojunBins(params int[] mishiyoBinNo)
     {
         var defs = new (int No, string Mei, int Kbn, int KeiryoKeta, int TanniKeta)[]
@@ -48,13 +48,13 @@ internal static class TestData
             (BIN_SAI1, "細骨材①", 4, 0, 1),
             (BIN_SAI2, "細骨材②", 4, 0, 1),
             (BIN_SAI3, "細骨材③", 4, 0, 1),
-            (BIN_MIZU, "水", 3, 0, 1),
+            (BIN_MIZU, "水", 3, 1, 1),
             (BIN_CEMENT, "セメント", 1, 0, 1),
             (BIN_ZAI1, "混和材①", 2, 0, 1),
             (BIN_ZAI2, "混和材②", 2, 0, 1),
-            (BIN_EKI1, "混和剤①", 6, 3, 4),
-            (BIN_EKI2, "混和剤②", 6, 3, 4),
-            (BIN_EKI3, "混和剤③", 6, 3, 4),
+            (BIN_EKI1, "混和剤①", 6, 2, 4),
+            (BIN_EKI2, "混和剤②", 6, 2, 4),
+            (BIN_EKI3, "混和剤③", 6, 2, 4),
         };
         return defs
             .Select(d => new BinJoho(d.No, d.Kbn, d.Mei, d.KeiryoKeta, d.TanniKeta, !mishiyoBinNo.Contains(d.No)))
@@ -87,12 +87,12 @@ internal static class TestData
     {
         // 材料の並び: セメント、水、細①、細②、細③、粗①、粗②、混和剤①、混和剤②
         int[] bins = { BIN_CEMENT, BIN_MIZU, BIN_SAI1, BIN_SAI2, BIN_SAI3, BIN_SO1, BIN_SO2, BIN_EKI1, BIN_EKI2 };
-        decimal[] keikaku = { 302m, 172m, 337m, 295m, 211m, 541m, 443m, 3.020m, 1.510m };
+        decimal[] keikaku = { 302m, 172.0m, 337m, 295m, 211m, 541m, 443m, 3.02m, 1.51m };
         decimal?[] hiritsu = { null, null, 40m, 35m, 25m, 55m, 45m, null, null };
-        decimal[] settei1 = { 613m, 271m, 702m, 619m, 450m, 1105m, 911m, 6.131m, 3.065m };
-        decimal[] settei2 = { 536m, 245m, 612m, 540m, 392m, 967m, 795m, 5.364m, 2.682m };
-        decimal[] keiryo1 = { 614m, 270m, 693m, 616m, 442m, 1102m, 918m, 6.081m, 3.031m };
-        decimal[] keiryo2 = { 535m, 245m, 607m, 542m, 384m, 963m, 804m, 5.384m, 2.652m };
+        decimal[] settei1 = { 613m, 270.9m, 702m, 619m, 450m, 1105m, 911m, 6.13m, 3.07m };
+        decimal[] settei2 = { 536m, 245.4m, 612m, 540m, 392m, 967m, 795m, 5.36m, 2.68m };
+        decimal[] keiryo1 = { 614m, 269.7m, 693m, 616m, 442m, 1102m, 918m, 6.08m, 3.04m };
+        decimal[] keiryo2 = { 535m, 245.8m, 607m, 542m, 384m, 963m, 804m, 5.38m, 2.65m };
         decimal?[] sui1 = { null, null, 2.6m, 3.4m, 5.1m, 0.6m, 1.3m, null, null };
         decimal?[] sui2 = { null, null, 2.2m, 3.0m, 4.7m, 0.6m, 1.0m, null, null };
 

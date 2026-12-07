@@ -181,46 +181,38 @@ public sealed class FrmBinTests : GamenTestBase
         Assert.False(FrmBin.IsSonzai(13));
     }
 
-    // ---- ビン記号・材料名（実際の材料名）・比率 ----
+    // ---- ビン記号・材料名（実際の材料名）。比率は配合ごとに持つのでビンにはない ----
 
     /// <summary>ビンの値（材料名は仮の名前、ビン記号は X＋ビン番号）</summary>
-    private static FrmBin.BinData Bin(int binNo, int kbn, decimal? hiritsu, bool isShiyo = true) => new()
+    private static FrmBin.BinData Bin(int binNo, int kbn) => new()
     {
-        BinNo = binNo, ZairyoKbn = kbn, ZairyoMei = "ビン" + binNo, KeiryoKeta = 0, TanniKeta = 1, IsShiyo = isShiyo,
-        BinKigo = "X" + binNo, Hiritsu = hiritsu,
+        BinNo = binNo, ZairyoKbn = kbn, ZairyoMei = "ビン" + binNo, KeiryoKeta = 0, TanniKeta = 1, IsShiyo = true,
+        BinKigo = "X" + binNo,
     };
 
     [Fact]
-    public void 一覧にビン記号と実際の材料名と比率が付き使用材料名の列はない()
+    public void 一覧にビン記号と実際の材料名が付き比率と使用材料名の列はない()
     {
         var dt = FrmBin.GetIchiran();
 
         Assert.Equal("G1", dt.Rows[0]["BIN_KIGO"]);
         Assert.Equal("砕石2005", dt.Rows[0]["ZAIRYO_MEI"]);
-        Assert.Equal(55m, DbAccess.ToDecimal(dt.Rows[0]["HIRITSU"]));
-        Assert.Equal(DBNull.Value, dt.Rows[2]["HIRITSU"]);
+        Assert.False(dt.Columns.Contains("HIRITSU"));
         Assert.False(dt.Columns.Contains("SHIYO_ZAIRYO_MEI"));
     }
 
     [Fact]
-    public void ビン記号と材料名と比率を登録でき比率の空欄はNULLにする()
+    public void ビン記号と材料名を登録できる()
     {
-        var ari = Bin(3, ZairyoKbn.SOKOTSUZAI, 10.5m);
-        ari.BinKigo = "G3";
-        ari.ZairyoMei = "砕石4005";
-        var nashi = Bin(13, ZairyoKbn.KONWAZAI_EKI, null);
-        nashi.BinKigo = "AE9";
+        var bin = Bin(3, ZairyoKbn.SOKOTSUZAI);
+        bin.BinKigo = "G3";
+        bin.ZairyoMei = "砕石4005";
 
-        FrmBin.SaveBin(ari, false);
-        FrmBin.SaveBin(nashi, false);
+        FrmBin.SaveBin(bin, false);
 
         var row3 = FrmBin.GetIchiran().Select("BIN_NO = 3")[0];
-        var row13 = FrmBin.GetIchiran().Select("BIN_NO = 13")[0];
         Assert.Equal("G3", row3["BIN_KIGO"]);
         Assert.Equal("砕石4005", row3["ZAIRYO_MEI"]);
-        Assert.Equal(10.5m, DbAccess.ToDecimal(row3["HIRITSU"]));
-        Assert.Equal("AE9", row13["BIN_KIGO"]);
-        Assert.Equal(DBNull.Value, row13["HIRITSU"]);
     }
 
     [Theory]
@@ -253,106 +245,37 @@ public sealed class FrmBinTests : GamenTestBase
         Assert.True(NyuryokuCheck.IsKetaNai(new string('砂', 20), FrmBin.KETA_ZAIRYO_MEI));
         Assert.False(NyuryokuCheck.IsKetaNai(new string('砂', 21), FrmBin.KETA_ZAIRYO_MEI));
     }
-
-    [Theory]
-    [InlineData("", true)]
-    [InlineData("0", false)]
-    [InlineData("0.1", true)]
-    [InlineData("55", true)]
-    [InlineData("100", true)]
-    [InlineData("100.0", true)]
-    [InlineData("100.1", false)]
-    [InlineData("45.25", false)]
-    [InlineData("-1", false)]
-    [InlineData("abc", false)]
-    public void 比率は空欄か0より大きく100以下の小数1桁まで(string text, bool kitai)
-    {
-        Assert.Equal(kitai, FrmBin.IsHiritsuOk(text));
-    }
-
-    [Fact]
-    public void 同じ材料区分の使用中のビンの比率の合計が100でなければ確認のメッセージを出す()
-    {
-        // 粗骨材は G1 55、G2 45。G2 を 40 にすると合計 95
-        string? kakunin = FrmBin.GetHiritsuGokeiKakunin(Bin(2, ZairyoKbn.SOKOTSUZAI, 40m));
-        // G1 を空欄にすると合計 45
-        string? kuran = FrmBin.GetHiritsuGokeiKakunin(Bin(1, ZairyoKbn.SOKOTSUZAI, null));
-
-        Assert.NotNull(kakunin);
-        Assert.Contains("合計が100になっていません", kakunin);
-        Assert.Contains("粗骨材", kakunin);
-        Assert.Contains("95", kakunin);
-        Assert.NotNull(kuran);
-    }
-
-    [Fact]
-    public void 比率の合計が100のときや比率のない材料区分は確認しない()
-    {
-        DbAccess.Execute("UPDATE M_BIN SET HIRITSU = NULL WHERE BIN_NO = 2");
-
-        Assert.Null(FrmBin.GetHiritsuGokeiKakunin(Bin(2, ZairyoKbn.SOKOTSUZAI, 45m)));
-        Assert.Null(FrmBin.GetHiritsuGokeiKakunin(Bin(8, ZairyoKbn.CEMENT, null)));
-        // 粗骨材の比率を全部空欄にする
-        Assert.Null(FrmBin.GetHiritsuGokeiKakunin(Bin(1, ZairyoKbn.SOKOTSUZAI, null)));
-    }
-
-    [Fact]
-    public void 使用を外したビンの比率は合計に入れない()
-    {
-        // G2（45）の使用を外すと、使用中の粗骨材は G1 55 だけになる
-        Assert.NotNull(FrmBin.GetHiritsuGokeiKakunin(Bin(2, ZairyoKbn.SOKOTSUZAI, 45m, false)));
-    }
-
-    [Fact]
-    public void 材料区分を変えると元の区分に残るビンの比率の合計も確かめる()
-    {
-        // G2（粗骨材 45）を比率空欄の細骨材に変える。細骨材は 40・35・25 で 100 のまま、粗骨材は G1 55 だけが残る
-        string? kakunin = FrmBin.GetHiritsuGokeiKakunin(Bin(2, ZairyoKbn.SAIKOTSUZAI, null));
-
-        Assert.NotNull(kakunin);
-        Assert.Contains("粗骨材の比率の合計が100になっていません", kakunin);
-        Assert.Contains("55", kakunin);
-        Assert.DoesNotContain("細骨材の比率", kakunin);
-    }
-
-    [Fact]
-    public void 材料区分を変えても元の区分に比率が残らなければ元の区分は確かめない()
-    {
-        // セメント（比率なし）のビン 8 を混和材に変える。元の区分にも先の区分にも比率はない
-        Assert.Null(FrmBin.GetHiritsuGokeiKakunin(Bin(8, ZairyoKbn.KONWAZAI, null)));
-    }
 }
 
 /// <summary>
-/// 計量ビンマスタの画面（ビン記号・材料名・比率の入力欄）
+/// 計量ビンマスタの画面（ビン記号・材料名の入力欄。比率の欄はない）
 /// </summary>
 [Collection("DB")]
 public sealed class FrmBinGamenTests : GamenTestBase
 {
     [Fact]
-    public void 一覧でビンを選ぶとビン記号と実際の材料名と比率が入力欄に出て使用材料名の欄はない()
+    public void 一覧でビンを選ぶとビン記号と実際の材料名が入力欄に出て比率と使用材料名の欄はない()
     {
         string[] g1 = Array.Empty<string>();
         string[] g3 = Array.Empty<string>();
-        bool isShiyoZairyoAri = true;
-        bool isShiyoZairyoRetsuAri = true;
+        var nai = new List<string>();
         StaHelper.Run(() =>
         {
             using var frm = new FrmBin();
             frm.ShokiHyoji();
-            string[] Yomu() => new[] { "txtBinKigo", "txtZairyoMei", "txtHiritsu" }
+            string[] Yomu() => new[] { "txtBinKigo", "txtZairyoMei" }
                 .Select(n => StaHelper.GetControl<TextBox>(frm, n).Text).ToArray();
             frm.SelectBin(1);
             g1 = Yomu();
             frm.SelectBin(3);
             g3 = Yomu();
-            isShiyoZairyoAri = frm.Controls.Find("txtShiyoZairyoMei", true).Length > 0;
-            isShiyoZairyoRetsuAri = StaHelper.GetControl<DataGridView>(frm, "dgvIchiran").Columns.Contains("colShiyoZairyoMei");
+            nai.AddRange(new[] { "txtHiritsu", "lblHiritsu", "txtShiyoZairyoMei" }.Where(n => frm.Controls.Find(n, true).Length > 0));
+            var dgv = StaHelper.GetControl<DataGridView>(frm, "dgvIchiran");
+            nai.AddRange(new[] { "colHiritsu", "colShiyoZairyoMei" }.Where(dgv.Columns.Contains));
         });
 
-        Assert.Equal(new[] { "G1", "砕石2005", "55.0" }, g1);
-        Assert.Equal(new[] { "G3", "砕石4005", "" }, g3);
-        Assert.False(isShiyoZairyoAri);
-        Assert.False(isShiyoZairyoRetsuAri);
+        Assert.Equal(new[] { "G1", "砕石2005" }, g1);
+        Assert.Equal(new[] { "G3", "砕石4005" }, g3);
+        Assert.Empty(nai);
     }
 }

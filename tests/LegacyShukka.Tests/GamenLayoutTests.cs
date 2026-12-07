@@ -181,6 +181,37 @@ public class GamenLayoutTests
         Assert.True(ryoiki.Contains(ato), ato + " が作業領域 " + ryoiki + " からはみ出している");
     }
 
+    /// <summary>ビンの初期データの材料名（長いもの）。材料名の列に省略されずに入ってほしい</summary>
+    private static readonly string[] NAGAI_ZAIRYO_MEI = { "高炉スラグ微粉末", "普通ポルトランド", "高性能AE減水剤", "フライアッシュ" };
+
+    /// <summary>一覧のセルの文字の左右の余白（合計）</summary>
+    private const int CELL_YOHAKU_YOKO = 10;
+
+    public static TheoryData<Type, string> ZairyoMeiIchiran => new()
+    {
+        { typeof(FrmHaigo), "dgvTanni" },
+        { typeof(FrmDokaju), "dgvMeisai" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ZairyoMeiIchiran))]
+    public void 明細の材料名の列は長い材料名も省略せずに入る(Type formType, string dgvName)
+    {
+        int haba = 0;
+        int mojiMax = 0;
+        StaHelper.Run(() =>
+        {
+            using var frm = (Form)Activator.CreateInstance(formType)!;
+            var dgv = StaHelper.GetControl<DataGridView>(frm, dgvName);
+            var col = dgv.Columns["colZairyoMei"]!;
+            haba = col.AutoSizeMode == DataGridViewAutoSizeColumnMode.Fill ? col.MinimumWidth : col.Width;
+            Font font = dgv.DefaultCellStyle.Font ?? dgv.Font;
+            mojiMax = NAGAI_ZAIRYO_MEI.Max(m => TextRenderer.MeasureText(m, font).Width);
+        });
+
+        Assert.True(mojiMax + CELL_YOHAKU_YOKO <= haba, "材料名の文字 " + mojiMax + " が列の幅 " + haba + " に入らない");
+    }
+
     [Fact]
     public void 一覧の列の幅と行の高さはフォントに合わせて広げる()
     {

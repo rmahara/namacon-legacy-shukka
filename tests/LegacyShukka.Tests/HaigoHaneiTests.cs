@@ -5,7 +5,7 @@ using Gyo = LegacyShukka.Master.HaigoHanei.HaneiNyuryoku;
 namespace LegacyShukka.Tests;
 
 /// <summary>
-/// 配合表単位量に反映（材料区分ごとに、入力した単位量をビンの比率で分ける）の決まり
+/// 配合表単位量に反映（材料区分ごとに、入力した単位量を配合で入力した比率で分ける）の決まり
 /// </summary>
 public class HaigoHaneiTests
 {
@@ -92,6 +92,8 @@ public class HaigoHaneiTests
         Assert.NotNull(error);
         Assert.Contains("粗骨材", error);
         Assert.Contains("100", error);
+        Assert.Contains("比率を直してください", error);
+        Assert.DoesNotContain("計量ビンマスタ", error);
         Assert.Empty(kekka);
     }
 
@@ -108,7 +110,7 @@ public class HaigoHaneiTests
     [Fact]
     public void 入力値のない区分は比率の合計が100でなくてもエラーにしない()
     {
-        // 計量ビンマスタで比率を直している途中でも、その区分を使わない配合は反映できる
+        // 比率を入れている途中でも、その区分の単位量を入れていなければ反映できる
         var kekka = Hanei(new Gyo(1, SO, 0, 50m, null), new Gyo(2, SO, 0, 40m, null), new Gyo(8, CEMENT, 0, null, 302m));
 
         Assert.Null(kekka[1]);
@@ -116,42 +118,17 @@ public class HaigoHaneiTests
     }
 
     [Fact]
-    public void 入力値が全ビン空欄ならエラーにせず全ビンの配合表単位量と使った比率を空欄にする()
+    public void 入力値が全ビン空欄ならエラーにせず全ビンの配合表単位量を空欄にする()
     {
         // 登録済みの配合を「単位量なし」に戻せるようにする（比率の合計が 100 でない区分があっても止めない）
         string? error = HaigoHanei.Hanei(new[]
         {
-            new Gyo(1, SO, 0, 50m, null), new Gyo(2, SO, 0, 40m, null), new Gyo(8, CEMENT, 0, null, null, 50m),
+            new Gyo(1, SO, 0, 50m, null), new Gyo(2, SO, 0, 40m, null), new Gyo(8, CEMENT, 0, null, null),
         }, out var kekka);
 
         Assert.Null(error);
         Assert.Equal(new[] { 1, 2, 8 }, kekka.Select(k => k.BinNo).ToArray());
         Assert.All(kekka, k => Assert.Null(k.TanniRyo));
-        Assert.All(kekka, k => Assert.Null(k.KongoHiritsu));
-    }
-
-    [Fact]
-    public void 比率がない区分は使った比率を今の値のまま返し配合表単位量は入力値を写す()
-    {
-        // 前の版の DB から移した配合（骨材の混合比率が控えてあり、計量ビンマスタの比率は空欄）
-        string? error = HaigoHanei.Hanei(new[]
-        {
-            new Gyo(4, SAI, 0, null, 420m, 50m), new Gyo(5, SAI, 0, null, 410m, 50m), new Gyo(8, CEMENT, 0, null, 302m),
-        }, out var kekka);
-
-        Assert.Null(error);
-        Assert.Equal(new decimal?[] { 420m, 410m, 302m }, kekka.Select(k => k.TanniRyo).ToArray());
-        Assert.Equal(new decimal?[] { 50m, 50m, null }, kekka.Select(k => k.KongoHiritsu).ToArray());
-    }
-
-    [Fact]
-    public void 比率のある区分は今の使った比率に関係なくビンの比率で上書きする()
-    {
-        string? error = HaigoHanei.Hanei(new[] { new Gyo(1, SO, 0, 55m, 1000m, 60m), new Gyo(2, SO, 0, 45m, null, 40m) }, out var kekka);
-
-        Assert.Null(error);
-        Assert.Equal(new decimal?[] { 55m, 45m }, kekka.Select(k => k.KongoHiritsu).ToArray());
-        Assert.Equal(new decimal?[] { 550m, 450m }, kekka.Select(k => k.TanniRyo).ToArray());
     }
 
     [Fact]
@@ -166,26 +143,35 @@ public class HaigoHaneiTests
     }
 
     [Fact]
-    public void 使った比率は比率で分けたビンだけに返す()
-    {
-        string? error = HaigoHanei.Hanei(new[]
-        {
-            new Gyo(1, SO, 0, 55m, 984m), new Gyo(2, SO, 0, 45m, null), new Gyo(3, SO, 0, null, 16m), new Gyo(8, CEMENT, 0, null, 302m),
-        }, out var kekka);
-
-        Assert.Null(error);
-        var hiritsu = kekka.ToDictionary(k => k.BinNo, k => k.KongoHiritsu);
-        Assert.Equal(55m, hiritsu[1]);
-        Assert.Equal(45m, hiritsu[2]);
-        Assert.Null(hiritsu[3]);
-        Assert.Null(hiritsu[8]);
-    }
-
-    [Fact]
     public void 結果は入力と同じ並びで返す()
     {
         HaigoHanei.Hanei(new[] { new Gyo(8, CEMENT, 0, null, 302m), new Gyo(2, SO, 0, 50m, null), new Gyo(1, SO, 0, 50m, 300m) }, out var kekka);
 
         Assert.Equal(new[] { 8, 2, 1 }, kekka.Select(k => k.BinNo).ToArray());
+    }
+
+    [Fact]
+    public void 反映で表示中の配合表単位量から変わり入力した単位量とも違う行を確認の対象にする()
+    {
+        // 前の版から移した配合: 入力 420・410（配合表単位量を写したもの）、比率 50・50。セメントは 300 → 305 に直した
+        var nyuryoku = new[] { new Gyo(4, SAI, 0, 50m, 420m), new Gyo(5, SAI, 0, 50m, 410m), new Gyo(8, CEMENT, 0, null, 305m) };
+        decimal?[] hyoji = { 420m, 410m, 300m };
+        HaigoHanei.Hanei(nyuryoku, out var kekka);
+
+        var henko = HaigoHanei.GetKakuninGyo(nyuryoku, hyoji, kekka);
+
+        // セメントは入力した 305 のとおりなので聞かない。細骨材は入力と違う値に分け直されるので聞く
+        Assert.Equal(new[] { new HaigoHanei.HaneiHenko(4, 420m, 415m), new HaigoHanei.HaneiHenko(5, 410m, 415m) }, henko);
+    }
+
+    [Fact]
+    public void 表示中の配合表単位量が空欄の行と変わらない行は確認の対象にしない()
+    {
+        // 新規の配合（配合表単位量が空欄）と、分けた結果が表示中と同じ行
+        var nyuryoku = new[] { new Gyo(4, SAI, 0, 50m, 800m), new Gyo(5, SAI, 0, 50m, null), new Gyo(1, SO, 0, 60m, 1000m), new Gyo(2, SO, 0, 40m, null) };
+        decimal?[] hyoji = { null, null, 600m, 400.0m };
+        HaigoHanei.Hanei(nyuryoku, out var kekka);
+
+        Assert.Empty(HaigoHanei.GetKakuninGyo(nyuryoku, hyoji, kekka));
     }
 }

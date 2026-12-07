@@ -13,15 +13,22 @@ namespace LegacyShukka.Report;
 /// <param name="ZairyoMei">材料名（そのビンに入れている実際の材料名。帳票の列見出しには使わない）</param>
 /// <param name="KeiryoKeta">設定値・計量値・配合計画値の小数桁</param>
 /// <param name="TanniKeta">単位量（A、B、戻し量、戻し後）の小数桁</param>
-/// <param name="Shiyo">true: 使用、false: 未使用（列を残して空欄にする）</param>
+/// <param name="Shiyo">true: 使用、false: 未使用（帳票の列に入れない）</param>
 public sealed record BinJoho(int BinNo, int ZairyoKbn, string ZairyoMei, int KeiryoKeta, int TanniKeta, bool Shiyo);
+
+/// <summary>
+/// 配合ごとのビン番号と帳票の列の対応（TanniryoCalc.GetBinRetsu の結果）
+/// </summary>
+/// <param name="Retsu">ビン番号 → 帳票の列の位置（0〜14）</param>
+/// <param name="AfureBinNo">区分の列の数を超えて列に入らなかったビンの番号</param>
+public sealed record BinRetsuTaio(IReadOnlyDictionary<int, int> Retsu, IReadOnlyList<int> AfureBinNo);
 
 /// <summary>
 /// 配合表単位量1行分（M_HAIGO_TANNI の1行）
 /// </summary>
 /// <param name="BinNo">ビン番号</param>
 /// <param name="TanniRyo">配合計画値（単位量 kg/m³）</param>
-/// <param name="KongoHiritsu">骨材の混合比率（%）。表示だけに使う</param>
+/// <param name="KongoHiritsu">混合比率（%）。全部の材料で、配合情報で配合ごと・ビンごとに入力した比率。帳票では表示だけに使う</param>
 public sealed record HaigoTanniJoho(int BinNo, decimal? TanniRyo, decimal? KongoHiritsu);
 
 /// <summary>
@@ -83,7 +90,7 @@ public sealed record TanniryoNyuryoku(
 /// 帳票の列1つ分の情報（15列）
 /// </summary>
 /// <param name="Index">列の位置 0〜14</param>
-/// <param name="BinNo">ビン番号。細骨材計・粗骨材計の列と、ビンが入らない列は null</param>
+/// <param name="BinNo">ビン番号。細骨材計・粗骨材計の列と、ビンが入らない列（その配合で使わない列）は null</param>
 /// <param name="ZairyoKbn">材料区分。計の列は 4（細骨材）または 5（粗骨材）。ビンが入らない列は 0</param>
 /// <param name="Midashi">列見出し（配合表の列の名前。TanniryoCalc.GetRetsuMei。例: 粗骨材①、細骨材計）</param>
 /// <param name="IsKei">細骨材計・粗骨材計の列なら true</param>
@@ -113,7 +120,7 @@ public sealed record TanniryoBatchGyo(int BatchNo, decimal? NeriRyo, IReadOnlyLi
 /// </summary>
 public enum TanniryoGyoShubetsu
 {
-    /// <summary>骨材の混合比率</summary>
+    /// <summary>混合比率（全部の材料）</summary>
     KongoHiritsu,
     /// <summary>配合計画値（単位量）</summary>
     HaigoKeikakuChi,
@@ -165,7 +172,7 @@ public sealed record TanniryoInjiGyo(
 /// <summary>
 /// 計算結果（1出荷分＝帳票1ページ分）。
 /// 数値のプロパティはすべて15列（TanniryoCalc.RETSU_SU）の配列で、値がない所は null（0 と区別する）。
-/// 列の位置は TanniryoCalc.GetBinRetsu（材料区分とビン番号の順で決める）、計の列は TanniryoCalc.RETSU_SAIKOTSUZAI_KEI / RETSU_SOKOTSUZAI_KEI。
+/// 列の位置は TanniryoCalc.GetBinRetsu（配合ごとに、材料区分の中で使うビンをビン番号の順に詰める）、計の列は TanniryoCalc.RETSU_SAIKOTSUZAI_KEI / RETSU_SOKOTSUZAI_KEI。
 /// 印字用の文字列がほしいときは ToInjiGyo を使う
 /// </summary>
 public sealed class TanniryoKekka
@@ -176,7 +183,7 @@ public sealed class TanniryoKekka
     /// <summary>15列の列情報（見出し、桁、使用有無）</summary>
     public required IReadOnlyList<TanniryoRetsuJoho> Retsu { get; init; }
 
-    /// <summary>1. 骨材の混合比率（%）</summary>
+    /// <summary>1. 混合比率（%）。全部の材料の列に、配合情報で入力した比率を出す</summary>
     public required IReadOnlyList<decimal?> KongoHiritsu { get; init; }
 
     /// <summary>2. 配合計画値（単位量）</summary>
@@ -226,6 +233,12 @@ public sealed class TanniryoKekka
 
     /// <summary>差（%）の小数桁</summary>
     public required int GosaInjiKeta { get; init; }
+
+    /// <summary>
+    /// 警告（動荷重に値があるのに帳票に出していないビン。区分の列に入りきらないビンと、計量ビンマスタで未使用のビン）。ない時は空。
+    /// 計算は止めない（そのビンの値は計の列にも入れない）。プレビューを開くときにメッセージで知らせる
+    /// </summary>
+    public IReadOnlyList<string> Keikoku { get; init; } = Array.Empty<string>();
 
     /// <summary>1件でも不合格があれば true</summary>
     public bool HasFugokaku => Gohi.Any(g => g == false);

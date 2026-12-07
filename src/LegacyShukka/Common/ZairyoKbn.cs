@@ -44,7 +44,7 @@ public static class ZairyoKbn
         return kbn >= CEMENT && kbn <= Max ? KBN_KIGO[kbn] : "";
     }
 
-    /// <summary>骨材（細骨材・粗骨材）か。混合比率と表面水率は骨材だけ入力できる</summary>
+    /// <summary>骨材（細骨材・粗骨材）か。表面水率は骨材だけ入力できる（混合比率は全部の材料で入力できる）</summary>
     public static bool IsKotsuzai(int kbn)
     {
         return kbn == SAIKOTSUZAI || kbn == SOKOTSUZAI;

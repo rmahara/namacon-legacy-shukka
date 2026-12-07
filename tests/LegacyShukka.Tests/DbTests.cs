@@ -129,7 +129,7 @@ public sealed class DbTests : IDisposable
         Assert.Equal(1.015m, kekka.Header.YosekiWarimashi);
         Assert.Equal("普通 21-15-20 N", kekka.Header.Yobikata);
         Assert.Equal(301.9m, kekka.TanniA[TestData.RETSU_CEMENT]);
-        Assert.Equal(3.0200m, kekka.TanniA[TestData.RETSU_EKI1]);
+        Assert.Equal(3.0187m, kekka.TanniA[TestData.RETSU_EKI1]);
         Assert.Equal(862.7m, kekka.TanniB[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
         Assert.Equal(-1m, kekka.Sa[TestData.RETSU_EKI2]);
         Assert.Equal(36.3m, kekka.ModoshiRyo[TestData.RETSU_MIZU]);
@@ -162,14 +162,14 @@ public sealed class DbTests : IDisposable
             "セメント", "混和材①", "混和材②", "水", "細骨材①", "細骨材②", "細骨材③", "細骨材計",
             "粗骨材①", "粗骨材②", "粗骨材③", "粗骨材計", "混和剤①", "混和剤②", "混和剤③",
         }, kekka.Retsu.Select(r => r.Midashi));
-        // 設計書 9 の配合計画値: セメント 302、水 172、細骨材① 337、細骨材② 295、細骨材③ 211、粗骨材① 541、粗骨材② 443、混和剤① 3.020、混和剤② 1.510
-        Assert.Equal(new decimal?[] { 302m, null, null, 172m, 337m, 295m, 211m, null, 541m, 443m, null, null, 3.020m, 1.510m, null },
+        // 設計書 9 の配合計画値: セメント 302、水 172.0、細骨材① 337、細骨材② 295、細骨材③ 211、粗骨材① 541、粗骨材② 443、混和剤① 3.02、混和剤② 1.51
+        Assert.Equal(new decimal?[] { 302m, null, null, 172.0m, 337m, 295m, 211m, null, 541m, 443m, null, null, 3.02m, 1.51m, null },
             kekka.HaigoKeikakuChi);
-        // 設定計: 1149、516、1314、1159、842、2072、1706、11.495、5.747
-        Assert.Equal(new decimal?[] { 1149m, null, null, 516m, 1314m, 1159m, 842m, null, 2072m, 1706m, null, null, 11.495m, 5.747m, null },
+        // 設定計: 1149、516.3、1314、1159、842、2072、1706、11.49、5.75
+        Assert.Equal(new decimal?[] { 1149m, null, null, 516.3m, 1314m, 1159m, 842m, null, 2072m, 1706m, null, null, 11.49m, 5.75m, null },
             kekka.SetteiKei);
-        // 〔B〕: 301.9、135.3、341.5、304.2、217.0、細骨材計 862.7、542.5、452.4、粗骨材計 994.9、3.0122、1.4931
-        Assert.Equal(new decimal?[] { 301.9m, null, null, 135.3m, 341.5m, 304.2m, 217.0m, 862.7m, 542.5m, 452.4m, null, 994.9m, 3.0122m, 1.4931m, null },
+        // 〔B〕: 301.9、135.4、341.5、304.2、217.0、細骨材計 862.7、542.5、452.4、粗骨材計 994.9、3.0108、1.4949
+        Assert.Equal(new decimal?[] { 301.9m, null, null, 135.4m, 341.5m, 304.2m, 217.0m, 862.7m, 542.5m, 452.4m, null, 994.9m, 3.0108m, 1.4949m, null },
             kekka.TanniB);
         // 表面水率の平均: 2.4、3.2、4.9、0.6、1.2
         Assert.Equal(new decimal?[] { null, null, null, null, 2.4m, 3.2m, 4.9m, null, 0.6m, 1.2m, null, null, null, null, null },
@@ -371,9 +371,9 @@ public sealed class DbIkoTests : IDisposable
     }
 
     [Fact]
-    public void ビン記号の列がない前の版のDBは材料区分と区分の中のビン番号順で記号を入れ比率は空欄で材料名は変えない()
+    public void ビン記号の列がない前の版のDBは材料区分と区分の中のビン番号順で記号を入れ材料名は変えない()
     {
-        // 前の版の M_BIN（BIN_KIGO、HIRITSU がない）。ビン番号の並びは区分ごとにばらばら
+        // 前の版の M_BIN（BIN_KIGO がない）。ビン番号の並びは区分ごとにばらばら
         DbAccess.Execute(
             "CREATE TABLE M_BIN (BIN_NO INTEGER NOT NULL PRIMARY KEY, ZAIRYO_KBN INTEGER NOT NULL, ZAIRYO_MEI TEXT NOT NULL, " +
             "KEIRYO_KETA INTEGER NOT NULL DEFAULT 0, TANNI_KETA INTEGER NOT NULL DEFAULT 1, SHIYO_FLG INTEGER NOT NULL DEFAULT 1)");
@@ -389,19 +389,21 @@ public sealed class DbIkoTests : IDisposable
         DbAccess.Execute("UPDATE M_BIN SET BIN_KIGO = 'GX' WHERE BIN_NO = 1");
         DbInit.Init();
 
-        var dt = DbAccess.Query("SELECT BIN_NO, BIN_KIGO, HIRITSU, ZAIRYO_MEI FROM M_BIN ORDER BY BIN_NO");
+        var dt = DbAccess.Query("SELECT BIN_NO, BIN_KIGO, ZAIRYO_MEI, KEIRYO_KETA FROM M_BIN ORDER BY BIN_NO");
         var kigo = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["BIN_KIGO"])).ToArray();
         Assert.Equal(new[] { "GX", "S1", "G2", "W1", "C1", "S2", "AE1", "F1", "AE2" }, kigo);
-        Assert.All(dt.Rows.Cast<System.Data.DataRow>(), r => Assert.Equal(DBNull.Value, r["HIRITSU"]));
         Assert.Equal("材料1", dt.Rows[0]["ZAIRYO_MEI"]);
-        // 使用材料名の列はなくしたので足さない
+        // 既存のビンの計量値の小数桁は利用者が決めた値なので変えない（水・混和剤も 0 のまま）
+        Assert.All(dt.Rows.Cast<System.Data.DataRow>(), r => Assert.Equal(0, DbAccess.ToInt(r["KEIRYO_KETA"])));
+        // 使用材料名の列とビンの比率の列はなくしたので足さない
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'SHIYO_ZAIRYO_MEI'"));
+        Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'HIRITSU'"));
     }
 
     [Fact]
-    public void 使用材料名の列がある前の版のDBも起動でき列は残して読まず材料名は変えない()
+    public void 使用材料名とビンの比率の列がある前の版のDBも起動でき列は残して読まず材料名は変えない()
     {
-        // 変更7の版の M_BIN（SHIYO_ZAIRYO_MEI がある。材料名は「粗骨材①」の形）
+        // 変更7の版の M_BIN（SHIYO_ZAIRYO_MEI と HIRITSU がある。材料名は「粗骨材①」の形）
         DbAccess.Execute(
             "CREATE TABLE M_BIN (BIN_NO INTEGER NOT NULL PRIMARY KEY, ZAIRYO_KBN INTEGER NOT NULL, ZAIRYO_MEI TEXT NOT NULL, " +
             "KEIRYO_KETA INTEGER NOT NULL DEFAULT 0, TANNI_KETA INTEGER NOT NULL DEFAULT 1, SHIYO_FLG INTEGER NOT NULL DEFAULT 1, " +
@@ -413,13 +415,17 @@ public sealed class DbIkoTests : IDisposable
 
         Assert.Equal("粗骨材①", DbAccess.Scalar("SELECT ZAIRYO_MEI FROM M_BIN WHERE BIN_NO = 1"));
         Assert.Equal("砕石2005", DbAccess.Scalar("SELECT SHIYO_ZAIRYO_MEI FROM M_BIN WHERE BIN_NO = 1"));
-        // 計量ビンマスタの一覧と登録も使える（使用材料名は読まない）
-        Assert.False(LegacyShukka.Master.FrmBin.GetIchiran().Columns.Contains("SHIYO_ZAIRYO_MEI"));
+        // 計量ビンマスタの一覧と登録も使える（使用材料名とビンの比率は読まない）
+        var ichiran = LegacyShukka.Master.FrmBin.GetIchiran();
+        Assert.False(ichiran.Columns.Contains("SHIYO_ZAIRYO_MEI"));
+        Assert.False(ichiran.Columns.Contains("HIRITSU"));
         LegacyShukka.Master.FrmBin.SaveBin(new LegacyShukka.Master.FrmBin.BinData
         {
-            BinNo = 1, ZairyoKbn = 5, ZairyoMei = "砕石2005", KeiryoKeta = 0, TanniKeta = 1, IsShiyo = true, BinKigo = "G1", Hiritsu = 100m,
+            BinNo = 1, ZairyoKbn = 5, ZairyoMei = "砕石2005", KeiryoKeta = 0, TanniKeta = 1, IsShiyo = true, BinKigo = "G1",
         }, false);
         Assert.Equal("砕石2005", DbAccess.Scalar("SELECT ZAIRYO_MEI FROM M_BIN WHERE BIN_NO = 1"));
+        // 残した比率の列は書き換えない
+        Assert.Equal(100m, DbAccess.ToDecimal(DbAccess.Scalar("SELECT HIRITSU FROM M_BIN WHERE BIN_NO = 1")));
     }
 
     [Fact]
@@ -446,16 +452,30 @@ public sealed class DbIkoTests : IDisposable
     }
 
     [Fact]
-    public void 新しく作るDBのビンには記号と比率が入り使用材料名の列はない()
+    public void 新しく作るDBのビンには記号が入り比率と使用材料名の列はない()
     {
         DbInit.Init();
 
-        var dt = DbAccess.Query("SELECT BIN_NO, BIN_KIGO, HIRITSU, ZAIRYO_MEI FROM M_BIN ORDER BY BIN_NO");
+        var dt = DbAccess.Query("SELECT BIN_NO, BIN_KIGO, ZAIRYO_MEI FROM M_BIN ORDER BY BIN_NO");
         var kigo = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["BIN_KIGO"])).ToArray();
         Assert.Equal(new[] { "G1", "G2", "G3", "S1", "S2", "S3", "W1", "C1", "F1", "F2", "AE1", "AE2", "AE3" }, kigo);
-        var hiritsu = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToDecimal(r["HIRITSU"])).ToArray();
-        Assert.Equal(new decimal?[] { 55m, 45m, null, 40m, 35m, 25m, null, null, null, null, null, null, null }, hiritsu);
         Assert.Equal("陸砂", DbAccess.ToStr(dt.Rows[3]["ZAIRYO_MEI"]));
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'SHIYO_ZAIRYO_MEI'"));
+        // 骨材の比率は配合ごとに持つ（M_HAIGO_TANNI.KONGO_HIRITSU）ので、ビンには比率の列を作らない
+        Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'HIRITSU'"));
+    }
+
+    [Fact]
+    public void 新しく作るDBのビンの計量値の小数桁は水1桁混和剤2桁ほかは0桁()
+    {
+        DbInit.Init();
+
+        var dt = DbAccess.Query("SELECT BIN_KIGO, KEIRYO_KETA FROM M_BIN ORDER BY BIN_NO");
+        var keta = dt.Rows.Cast<System.Data.DataRow>()
+            .Select(r => DbAccess.ToStr(r["BIN_KIGO"]) + " " + DbAccess.ToInt(r["KEIRYO_KETA"])).ToArray();
+        Assert.Equal(new[]
+        {
+            "G1 0", "G2 0", "G3 0", "S1 0", "S2 0", "S3 0", "W1 1", "C1 0", "F1 0", "F2 0", "AE1 2", "AE2 2", "AE3 2",
+        }, keta);
     }
 }

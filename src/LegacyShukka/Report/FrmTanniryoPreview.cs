@@ -24,6 +24,8 @@ namespace LegacyShukka.Report
         private readonly IReadOnlyList<string> _shukkaNoList;
         private readonly bool _isKijunInji;
         private TanniryoPrint? _print;
+        /// <summary>帳票に出していないビンの警告（開いたあとに1回だけ出す。なければ null）</summary>
+        private string? _keikoku;
 
         /// <summary>
         /// デザイナー用（対象なし）
@@ -50,6 +52,7 @@ namespace LegacyShukka.Report
             cmbBairitsu.Items.AddRange(BAIRITSU_LIST.Select(b => (object)b.Mei).ToArray());
             cmbBairitsu.SelectedIndex = 0;
             HyojiPage();
+            Shown += FrmTanniryoPreview_Shown;
         }
 
         /// <summary>全ページ数</summary>
@@ -65,6 +68,7 @@ namespace LegacyShukka.Report
             {
                 // 計算は先にすべて済ませておく（プレビューの描画中に DB の例外を出さないため）
                 var kekkaList = _shukkaNoList.Select(TanniryoCalc.Sakusei).ToList();
+                _keikoku = GetKeikokuMessage(kekkaList);
                 _print = new TanniryoPrint(kekkaList, Settei.KaishaMei, _isKijunInji);
                 ppcPreview.Document = _print.Document;
                 ppcPreview.StartPage = 0;
@@ -75,6 +79,32 @@ namespace LegacyShukka.Report
                 MessageBox.Show("帳票の作成に失敗しました。\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
+        }
+
+        /// <summary>プレビューを開いたあとに、帳票に出していないビンの警告を出す（プレビューは開いたまま）</summary>
+        private void FrmTanniryoPreview_Shown(object? sender, EventArgs e)
+        {
+            if (_keikoku != null)
+            {
+                MessageBox.Show(this, _keikoku, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        /// <summary>
+        /// 表示する伝票の警告（TanniryoKekka.Keikoku）を1つのメッセージにまとめる。
+        /// 1行に「出荷No 901-02: 警告」。警告のある伝票がなければ null
+        /// </summary>
+        internal static string? GetKeikokuMessage(IEnumerable<TanniryoKekka> kekkaList)
+        {
+            var gyo = kekkaList
+                .SelectMany(k => k.Keikoku.Select(msg => "出荷No " + k.Header.ShukkaNo + ": " + msg))
+                .ToList();
+            if (gyo.Count == 0)
+            {
+                return null;
+            }
+            return "動荷重に値があるのに帳票に出していないビンがあります。そのビンの値は、計・〔A〕〔B〕・判定にも入れていません。\n\n"
+                + string.Join("\n", gyo);
         }
 
         private void FrmTanniryoPreview_FormClosed(object? sender, FormClosedEventArgs e)

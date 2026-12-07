@@ -32,10 +32,9 @@ public sealed class FrmHaigoTests : GamenTestBase
             BinNo = DbAccess.ToInt(r["BIN_NO"]) ?? 0,
             ZairyoKbn = DbAccess.ToInt(r["ZAIRYO_KBN"]) ?? 0,
             Keta = DbAccess.ToInt(r["KEIRYO_KETA"]) ?? 0,
-            Hiritsu = DbAccess.ToDecimal(r["HIRITSU"]),
+            Hiritsu = DbAccess.ToDecimal(r["KONGO_HIRITSU"]),
             HaigoRyo = DbAccess.ToDecimal(r["HAIGO_RYO"]),
             TanniRyo = DbAccess.ToDecimal(r["TANNI_RYO"]),
-            KongoHiritsu = DbAccess.ToDecimal(r["KONGO_HIRITSU"]),
         }).ToList();
     }
 
@@ -151,10 +150,12 @@ public sealed class FrmHaigoTests : GamenTestBase
         var dt = FrmHaigo.GetMeisai("A04163");
 
         Assert.Equal(12, dt.Rows.Count);
-        // ビン番号順なので先頭は粗骨材①（入力 984、配合表単位量 541、比率 55）、次は粗骨材②（入力なし、443）
+        // ビン番号順なので先頭は粗骨材①（入力 984、配合表単位量 541、配合の比率 55）、次は粗骨材②（入力なし、443）
         Assert.Equal(984m, DbAccess.ToDecimal(dt.Rows[0]["HAIGO_RYO"]));
         Assert.Equal(541m, DbAccess.ToDecimal(dt.Rows[0]["TANNI_RYO"]));
-        Assert.Equal(55m, DbAccess.ToDecimal(dt.Rows[0]["HIRITSU"]));
+        Assert.Equal(55m, DbAccess.ToDecimal(dt.Rows[0]["KONGO_HIRITSU"]));
+        // 比率は配合ごとに持つので、計量ビンマスタの比率は読まない
+        Assert.False(dt.Columns.Contains("HIRITSU"));
         Assert.Equal(DBNull.Value, dt.Rows[1]["HAIGO_RYO"]);
         Assert.Equal(443m, DbAccess.ToDecimal(dt.Rows[1]["TANNI_RYO"]));
     }
@@ -174,13 +175,13 @@ public sealed class FrmHaigoTests : GamenTestBase
     [Fact]
     public void 単位量の一覧をまとめて登録し追加_更新_空欄の削除をする()
     {
-        // ビン 8 セメント（更新）、9 混和材①（追加）、4 細骨材①（更新）、12 混和剤②（両方空欄で削除）、
-        // 3 粗骨材③（入力だけ。比率のない区分の比率空欄のビンは配合表単位量が空欄になる）
+        // ビン 8 セメント（更新）、9 混和材①（追加）、4 細骨材①（更新。比率は KONGO_HIRITSU に入れる）、12 混和剤②（全部空欄で削除）、
+        // 3 粗骨材③（入力だけ。比率のある区分の比率空欄のビンは配合表単位量が空欄になる）
         FrmHaigo.SaveHaigo(NewData("A04163"), false, new[]
         {
             new Gyo { BinNo = 8, HaigoRyo = 340m, TanniRyo = 340m },
             new Gyo { BinNo = 9, HaigoRyo = 20m, TanniRyo = 20m },
-            new Gyo { BinNo = 4, HaigoRyo = 843m, TanniRyo = 300m, KongoHiritsu = 40.5m },
+            new Gyo { BinNo = 4, HaigoRyo = 843m, TanniRyo = 300m, Hiritsu = 40.5m },
             new Gyo { BinNo = 12 },
             new Gyo { BinNo = 3, HaigoRyo = 16m },
         });
@@ -227,6 +228,32 @@ public sealed class FrmHaigoTests : GamenTestBase
 
         Assert.Null(FrmHaigo.GetTorokuFukaRiyu("A04163", mitoroku));
         Assert.Null(FrmHaigo.GetTorokuFukaRiyu("Z00001", jissekiNashi));
+    }
+
+    [Fact]
+    public void 比率だけ入れたビンも行を残す()
+    {
+        FrmHaigo.SaveHaigo(NewData("Z00001"), true, new[] { new Gyo { BinNo = 1, Hiritsu = 60m }, new Gyo { BinNo = 2 } });
+
+        Assert.Equal(1, FrmHaigo.GetTanniKensu("Z00001"));
+        Assert.Equal(60m, DbAccess.ToDecimal(MeisaiRow("Z00001", 1)["KONGO_HIRITSU"]));
+        Assert.Equal(DBNull.Value, MeisaiRow("Z00001", 1)["TANNI_RYO"]);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("0.1", true)]
+    [InlineData("55", true)]
+    [InlineData("33.3", true)]
+    [InlineData("100", true)]
+    [InlineData("0", false)]
+    [InlineData("100.1", false)]
+    [InlineData("-5", false)]
+    [InlineData("33.33", false)]
+    [InlineData("abc", false)]
+    public void 比率は空欄か0より大きく100以下の小数1桁まで(string text, bool kitai)
+    {
+        Assert.Equal(kitai, FrmHaigo.IsHiritsuOk(text, 1));
     }
 
     [Fact]
@@ -297,24 +324,23 @@ public sealed class FrmHaigoTests : GamenTestBase
     [Fact]
     public void 比率の合計が100でない区分があれば登録の前のチェックで区分の名前を出す()
     {
-        DbAccess.Execute("UPDATE M_BIN SET HIRITSU = 40 WHERE BIN_NO = 2");
+        var meisai = GetMeisaiGyo("A04163");
+        meisai.Single(g => g.BinNo == 2).Hiritsu = 40m;
 
-        string? riyu = FrmHaigo.GetHaneiMachigaiRiyu(GetMeisaiGyo("A04163"));
+        string? riyu = FrmHaigo.GetHaneiMachigaiRiyu(meisai);
 
         Assert.NotNull(riyu);
         Assert.Contains("粗骨材", riyu);
     }
 
     [Fact]
-    public void 計量ビンマスタの比率を変えても登録済みの配合の単位量は変わらず登録の前に反映し直しが要る()
+    public void 比率を変えて反映していなければ登録できない()
     {
-        DbAccess.Execute("UPDATE M_BIN SET HIRITSU = 60 WHERE BIN_NO = 1");
-        DbAccess.Execute("UPDATE M_BIN SET HIRITSU = 40 WHERE BIN_NO = 2");
+        var meisai = GetMeisaiGyo("A04163");
+        meisai.Single(g => g.BinNo == 1).Hiritsu = 60m;
+        meisai.Single(g => g.BinNo == 2).Hiritsu = 40m;
 
-        Assert.Equal(541m, DbAccess.ToDecimal(MeisaiRow("A04163", 1)["TANNI_RYO"]));
-        Assert.Equal(55m, DbAccess.ToDecimal(MeisaiRow("A04163", 1)["KONGO_HIRITSU"]));
-        Assert.Equal(443m, DbAccess.ToDecimal(MeisaiRow("A04163", 2)["TANNI_RYO"]));
-        Assert.Equal(FrmHaigo.MSG_HANEI_MAE, FrmHaigo.GetHaneiMachigaiRiyu(GetMeisaiGyo("A04163")));
+        Assert.Equal(FrmHaigo.MSG_HANEI_MAE, FrmHaigo.GetHaneiMachigaiRiyu(meisai));
     }
 }
 
@@ -363,27 +389,47 @@ public sealed class FrmHaigoGamenTests : GamenTestBase
         Assert.Equal(new[] { "ビン番号", "記号", "材料名", "比率", "単位量", "配合表の列", "配合表単位量" }, midashi);
         Assert.Equal(new[] { "G1", "砕石2005", "55.0", "984", "粗骨材①", "541" }, g1);
         Assert.Equal(new[] { "G2", "砕石1505", "45.0", "", "粗骨材②", "443" }, g2);
+        // 配合表の列は、この配合で配合表単位量があるビンだけを区分の中でビン番号の順に詰める（帳票と同じ）
         Assert.Equal(new[]
         {
-            "粗骨材①", "粗骨材②", "粗骨材③", "細骨材①", "細骨材②", "細骨材③", "水", "セメント",
-            "混和材①", "混和材②", "混和剤①", "混和剤②", "混和剤③",
+            "粗骨材①", "粗骨材②", "", "細骨材①", "細骨材②", "細骨材③", "水", "セメント",
+            "", "", "混和剤①", "混和剤②", "",
         }, retsuMei);
     }
 
     [Fact]
-    public void 未使用のビンがあっても配合表の列の名前は区分の中のビン番号順で決まり帳票と同じ()
+    public void 細骨材がS1とS3の配合はS3が細骨材2で粗骨材がG1だけなら粗骨材1()
     {
-        // 粗骨材①（ビン 1）を未使用にすると一覧には出ないが、ビン 2 は粗骨材②のまま（帳票の列も粗骨材②）
+        string[] retsuMei = Array.Empty<string>();
+        string[] hiritsu = Array.Empty<string>();
+        StaHelper.Run(() =>
+        {
+            using var frm = new FrmHaigo();
+            frm.ShokiHyoji();
+            frm.SelectHaigo("A05301");
+            retsuMei = new[] { 1, 2, 3, 4, 5, 6 }.Select(b => Cell(frm, b, "colHaigoRetsuMei")).ToArray();
+            hiritsu = new[] { 1, 4, 5, 6 }.Select(b => Cell(frm, b, "colHiritsu")).ToArray();
+        });
+
+        Assert.Equal(new[] { "粗骨材①", "", "", "細骨材①", "", "細骨材②" }, retsuMei);
+        Assert.Equal(new[] { "", "60.0", "", "40.0" }, hiritsu);
+    }
+
+    [Fact]
+    public void 未使用のビンは配合表の列に数えず帳票と同じに詰める()
+    {
+        // 粗骨材のビン 1 を未使用にすると一覧に出ず、ビン 2 が粗骨材①になる（帳票の列も粗骨材①）
         DbAccess.Execute("UPDATE M_BIN SET SHIYO_FLG = 0 WHERE BIN_NO = 1");
         string g2 = "";
         StaHelper.Run(() =>
         {
             using var frm = new FrmHaigo();
             frm.ShokiHyoji();
+            frm.SelectHaigo("A04163");
             g2 = Cell(frm, 2, "colHaigoRetsuMei");
         });
 
-        Assert.Equal("粗骨材②", g2);
+        Assert.Equal("粗骨材①", g2);
     }
 
     [Fact]
@@ -409,24 +455,83 @@ public sealed class FrmHaigoGamenTests : GamenTestBase
         Assert.True(isKuran);
     }
 
+    /// <summary>一覧の比率の列に値を入れる（ビン番号、比率の組）</summary>
+    private static void SetHiritsu(FrmHaigo frm, params (int Bin, string Hiritsu)[] hiritsu)
+    {
+        foreach (var (bin, h) in hiritsu)
+        {
+            Gyo(frm, bin).Cells["colHiritsu"].Value = h;
+        }
+    }
+
     [Fact]
-    public void 反映するとビンの比率で分けた配合表単位量が出る()
+    public void 反映すると配合で入れた比率で分けた配合表単位量と配合表の列が出る()
     {
         string? error = "未実行";
         string[] tanni = Array.Empty<string>();
+        string[] retsuMei = Array.Empty<string>();
         StaHelper.Run(() =>
         {
             using var frm = new FrmHaigo();
             frm.ShokiHyoji();
+            SetHiritsu(frm, (1, "55"), (2, "45"), (4, "40"), (5, "35"), (6, "25"));
             Gyo(frm, 1).Cells["colHaigoRyo"].Value = "984";
             Gyo(frm, 4).Cells["colHaigoRyo"].Value = "843";
             Gyo(frm, 8).Cells["colHaigoRyo"].Value = "302";
             error = frm.HaneiMeisai();
             tanni = new[] { 1, 2, 3, 4, 5, 6, 8 }.Select(b => Cell(frm, b, "colTanniRyo")).ToArray();
+            retsuMei = new[] { 1, 2, 3, 4, 5, 6, 8, 9 }.Select(b => Cell(frm, b, "colHaigoRetsuMei")).ToArray();
         });
 
         Assert.Null(error);
         Assert.Equal(new[] { "541", "443", "", "337", "295", "211", "302" }, tanni);
+        Assert.Equal(new[] { "粗骨材①", "粗骨材②", "", "細骨材①", "細骨材②", "細骨材③", "セメント", "" }, retsuMei);
+    }
+
+    [Fact]
+    public void 比率を入れない区分は入れた単位量をそのまま写しG1とG3なら粗骨材12に詰める()
+    {
+        string? error = "未実行";
+        string[] tanni = Array.Empty<string>();
+        string[] retsuMei = Array.Empty<string>();
+        StaHelper.Run(() =>
+        {
+            using var frm = new FrmHaigo();
+            frm.ShokiHyoji();
+            Gyo(frm, 1).Cells["colHaigoRyo"].Value = "600";
+            Gyo(frm, 3).Cells["colHaigoRyo"].Value = "320";
+            error = frm.HaneiMeisai();
+            tanni = new[] { 1, 2, 3 }.Select(b => Cell(frm, b, "colTanniRyo")).ToArray();
+            retsuMei = new[] { 1, 2, 3 }.Select(b => Cell(frm, b, "colHaigoRetsuMei")).ToArray();
+        });
+
+        Assert.Null(error);
+        Assert.Equal(new[] { "600", "", "320" }, tanni);
+        Assert.Equal(new[] { "粗骨材①", "", "粗骨材②" }, retsuMei);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("100.1")]
+    [InlineData("33.33")]
+    [InlineData("abc")]
+    public void 比率が0以下や100超えや小数2桁なら行のエラーで比率の列にフォーカスする(string hiritsu)
+    {
+        string? error = null;
+        string colName = "";
+        StaHelper.Run(() =>
+        {
+            using var frm = new FrmHaigo();
+            frm.ShokiHyoji();
+            var row = Gyo(frm, 4);
+            row.Cells["colHiritsu"].Value = hiritsu;
+            error = frm.GetGyoError(row.Index, out colName);
+        });
+
+        Assert.NotNull(error);
+        Assert.Contains("比率", error);
+        Assert.Contains("陸砂", error);
+        Assert.Equal("colHiritsu", colName);
     }
 
     [Fact]
@@ -519,7 +624,8 @@ public sealed class FrmHaigoGamenTests : GamenTestBase
             }
         });
 
-        Assert.Equal(3, maeKensu);
+        // G1（比率なしなので 984 をそのまま写す）とセメントの2行
+        Assert.Equal(2, maeKensu);
         Assert.Null(haneiError);
         Assert.True(isKuran);
         Assert.Null(riyu);
@@ -552,13 +658,13 @@ public sealed class FrmHaigoGamenTests : GamenTestBase
     [Fact]
     public void 比率の合計が100でない区分に入力して反映するとエラーで一覧は変えない()
     {
-        DbAccess.Execute("UPDATE M_BIN SET HIRITSU = 40 WHERE BIN_NO = 2");
         string? error = null;
         string g1 = "x";
         StaHelper.Run(() =>
         {
             using var frm = new FrmHaigo();
             frm.ShokiHyoji();
+            SetHiritsu(frm, (1, "50"), (2, "40"));
             Gyo(frm, 1).Cells["colHaigoRyo"].Value = "300";
             error = frm.HaneiMeisai();
             g1 = Cell(frm, 1, "colTanniRyo");
@@ -615,127 +721,5 @@ public sealed class FrmHaigoGamenTests : GamenTestBase
 
         Assert.NotNull(error);
         Assert.Equal(error, haneiError);
-    }
-}
-
-/// <summary>
-/// 前の版の DB から移した配合を、配合情報の画面で登録し直す
-/// （前の版は計量ビンマスタに比率がなく、骨材の混合比率は配合ごとに KONGO_HIRITSU に控えてある）
-/// </summary>
-[Collection("DB")]
-public sealed class FrmHaigoIkoTests : IDisposable
-{
-    private readonly string _dir;
-    private readonly string _oldPath;
-
-    public FrmHaigoIkoTests()
-    {
-        _dir = Path.Combine(Path.GetTempPath(), "LegacyShukkaHaigoIkoTests_" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_dir);
-        _oldPath = DbAccess.DbPath;
-        DbAccess.DbPath = Path.Combine(_dir, "shukka.db");
-        MakeMaeNoBanDb();
-    }
-
-    public void Dispose()
-    {
-        DbAccess.DbPath = _oldPath;
-        try
-        {
-            Directory.Delete(_dir, true);
-        }
-        catch (IOException)
-        {
-            // 一時フォルダの削除に失敗してもテストの結果には関係しない
-        }
-    }
-
-    /// <summary>
-    /// 前の版の M_BIN（比率がない）と M_HAIGO_TANNI（入力した単位量がない）を作り、起動時の移行をする。
-    /// 配合 X001: 細骨材① 420（混合比率 50）、細骨材② 410（50）、セメント 300
-    /// </summary>
-    private static void MakeMaeNoBanDb()
-    {
-        DbAccess.Execute(
-            "CREATE TABLE M_BIN (BIN_NO INTEGER NOT NULL PRIMARY KEY, ZAIRYO_KBN INTEGER NOT NULL, ZAIRYO_MEI TEXT NOT NULL, " +
-            "KEIRYO_KETA INTEGER NOT NULL DEFAULT 0, TANNI_KETA INTEGER NOT NULL DEFAULT 1, SHIYO_FLG INTEGER NOT NULL DEFAULT 1)");
-        var bins = new (int No, int Kbn, string Mei)[]
-        {
-            (4, ZairyoKbn.SAIKOTSUZAI, "細骨材①"), (5, ZairyoKbn.SAIKOTSUZAI, "細骨材②"), (8, ZairyoKbn.CEMENT, "セメント"),
-        };
-        foreach (var (no, kbn, mei) in bins)
-        {
-            DbAccess.Execute("INSERT INTO M_BIN (BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI) VALUES (@NO, @KBN, @MEI)",
-                DbAccess.P("@NO", no), DbAccess.P("@KBN", kbn), DbAccess.P("@MEI", mei));
-        }
-        DbAccess.Execute(
-            "CREATE TABLE M_HAIGO_TANNI (HAIGO_NO TEXT NOT NULL, BIN_NO INTEGER NOT NULL, TANNI_RYO REAL, KONGO_HIRITSU REAL, " +
-            "PRIMARY KEY (HAIGO_NO, BIN_NO))");
-        DbAccess.Execute("INSERT INTO M_HAIGO_TANNI (HAIGO_NO, BIN_NO, TANNI_RYO, KONGO_HIRITSU) VALUES ('X001', 4, 420, 50)");
-        DbAccess.Execute("INSERT INTO M_HAIGO_TANNI (HAIGO_NO, BIN_NO, TANNI_RYO, KONGO_HIRITSU) VALUES ('X001', 5, 410, 50)");
-        DbAccess.Execute("INSERT INTO M_HAIGO_TANNI (HAIGO_NO, BIN_NO, TANNI_RYO, KONGO_HIRITSU) VALUES ('X001', 8, 300, NULL)");
-
-        DbInit.Init();
-        DbAccess.Execute("INSERT INTO M_HAIGO (HAIGO_NO, YOBIKATA, YOSEKI_WARIMASHI, BIKO) VALUES ('X001', '普通 21-8-20 N', 1.0, '')");
-    }
-
-    /// <summary>X001 の単位量（ビン番号順に「ビン 配合表単位量 混合比率」）</summary>
-    private static string[] GetTanni()
-    {
-        return DbAccess.Query("SELECT BIN_NO, TANNI_RYO, KONGO_HIRITSU FROM M_HAIGO_TANNI WHERE HAIGO_NO = 'X001' ORDER BY BIN_NO")
-            .Rows.Cast<DataRow>()
-            .Select(r => DbAccess.ToStr(r["BIN_NO"]) + " " + DbAccess.ToDecimal(r["TANNI_RYO"]) + " " + DbAccess.ToDecimal(r["KONGO_HIRITSU"]))
-            .ToArray();
-    }
-
-    private static readonly string[] MAE_NO_TANNI = { "4 420 50", "5 410 50", "8 300 " };
-
-    [Fact]
-    public void 移した配合の備考だけを直して登録すると骨材の混合比率と配合表単位量は変わらない()
-    {
-        Assert.Equal(MAE_NO_TANNI, GetTanni());
-        string? riyu = "未実行";
-        StaHelper.Run(() =>
-        {
-            using var frm = new FrmHaigo();
-            frm.ShokiHyoji();
-            frm.SelectHaigo("X001");
-            StaHelper.GetControl<TextBox>(frm, "txtBiko").Text = "備考を直した";
-            riyu = frm.GetTorokuMeisaiRiyu();
-            if (riyu == null)
-            {
-                frm.TorokuJikko();
-            }
-        });
-
-        Assert.Null(riyu);
-        Assert.Equal("備考を直した", DbAccess.Scalar("SELECT BIKO FROM M_HAIGO WHERE HAIGO_NO = 'X001'"));
-        Assert.Equal(MAE_NO_TANNI, GetTanni());
-    }
-
-    [Fact]
-    public void 移した配合で反映しても骨材の混合比率と配合表単位量は変わらずそのまま登録できる()
-    {
-        string? haneiError = "未実行";
-        string? riyu = "未実行";
-        string[] tanni = Array.Empty<string>();
-        StaHelper.Run(() =>
-        {
-            using var frm = new FrmHaigo();
-            frm.ShokiHyoji();
-            frm.SelectHaigo("X001");
-            haneiError = frm.HaneiMeisai();
-            tanni = frm.GetMeisaiData().Select(g => g.BinNo + " " + g.TanniRyo + " " + g.KongoHiritsu).ToArray();
-            riyu = frm.GetTorokuMeisaiRiyu();
-            if (riyu == null)
-            {
-                frm.TorokuJikko();
-            }
-        });
-
-        Assert.Null(haneiError);
-        Assert.Equal(MAE_NO_TANNI, tanni);
-        Assert.Null(riyu);
-        Assert.Equal(MAE_NO_TANNI, GetTanni());
     }
 }

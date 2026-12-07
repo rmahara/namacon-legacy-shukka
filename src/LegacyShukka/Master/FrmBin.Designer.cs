@@ -32,7 +32,6 @@ namespace LegacyShukka.Master
             DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle3 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle4 = new DataGridViewCellStyle();
-            DataGridViewCellStyle dataGridViewCellStyle5 = new DataGridViewCellStyle();
             lblBinNo = new Label();
             txtBinNo = new TextBox();
             lblBinNoHani = new Label();
@@ -48,8 +47,6 @@ namespace LegacyShukka.Master
             chkShiyoFlg = new CheckBox();
             lblBinKigo = new Label();
             txtBinKigo = new TextBox();
-            lblHiritsu = new Label();
-            txtHiritsu = new TextBox();
             btnShinki = new Button();
             btnToroku = new Button();
             btnSakujo = new Button();
@@ -59,7 +56,6 @@ namespace LegacyShukka.Master
             colBinKigo = new DataGridViewTextBoxColumn();
             colZairyoKbnMei = new DataGridViewTextBoxColumn();
             colZairyoMei = new DataGridViewTextBoxColumn();
-            colHiritsu = new DataGridViewTextBoxColumn();
             colKeiryoKeta = new DataGridViewTextBoxColumn();
             colTanniKeta = new DataGridViewTextBoxColumn();
             colShiyoMei = new DataGridViewTextBoxColumn();
@@ -205,25 +201,6 @@ namespace LegacyShukka.Master
             txtBinKigo.Size = new Size(60, 19);
             txtBinKigo.TabIndex = 14;
             //
-            // lblHiritsu
-            //
-            lblHiritsu.AutoSize = true;
-            lblHiritsu.Location = new Point(310, 45);
-            lblHiritsu.Name = "lblHiritsu";
-            lblHiritsu.Size = new Size(53, 12);
-            lblHiritsu.TabIndex = 17;
-            lblHiritsu.Text = "比率（%）";
-            //
-            // txtHiritsu
-            //
-            txtHiritsu.ImeMode = ImeMode.Disable;
-            txtHiritsu.Location = new Point(410, 42);
-            txtHiritsu.MaxLength = 5;
-            txtHiritsu.Name = "txtHiritsu";
-            txtHiritsu.Size = new Size(50, 19);
-            txtHiritsu.TabIndex = 18;
-            txtHiritsu.TextAlign = HorizontalAlignment.Right;
-            //
             // btnShinki
             //
             btnShinki.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -275,7 +252,7 @@ namespace LegacyShukka.Master
             dgvIchiran.AllowUserToResizeRows = false;
             dgvIchiran.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvIchiran.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colBinKigo, colZairyoKbnMei, colZairyoMei, colHiritsu, colKeiryoKeta, colTanniKeta, colShiyoMei });
+            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colBinKigo, colZairyoKbnMei, colZairyoMei, colKeiryoKeta, colTanniKeta, colShiyoMei });
             dgvIchiran.Location = new Point(12, 225);
             dgvIchiran.MultiSelect = false;
             dgvIchiran.Name = "dgvIchiran";
@@ -321,17 +298,6 @@ namespace LegacyShukka.Master
             colZairyoMei.ReadOnly = true;
             colZairyoMei.Width = 150;
             //
-            // colHiritsu
-            //
-            dataGridViewCellStyle5.Alignment = DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle5.Format = "0.0";
-            colHiritsu.DefaultCellStyle = dataGridViewCellStyle5;
-            colHiritsu.DataPropertyName = "HIRITSU";
-            colHiritsu.HeaderText = "比率";
-            colHiritsu.Name = "colHiritsu";
-            colHiritsu.ReadOnly = true;
-            colHiritsu.Width = 50;
-            //
             // colKeiryoKeta
             //
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -373,8 +339,6 @@ namespace LegacyShukka.Master
             Controls.Add(btnSakujo);
             Controls.Add(btnToroku);
             Controls.Add(btnShinki);
-            Controls.Add(txtHiritsu);
-            Controls.Add(lblHiritsu);
             Controls.Add(txtBinKigo);
             Controls.Add(lblBinKigo);
             Controls.Add(chkShiyoFlg);
@@ -419,8 +383,6 @@ namespace LegacyShukka.Master
         private CheckBox chkShiyoFlg;
         private Label lblBinKigo;
         private TextBox txtBinKigo;
-        private Label lblHiritsu;
-        private TextBox txtHiritsu;
         private Button btnShinki;
         private Button btnToroku;
         private Button btnSakujo;
@@ -430,7 +392,6 @@ namespace LegacyShukka.Master
         private DataGridViewTextBoxColumn colBinKigo;
         private DataGridViewTextBoxColumn colZairyoKbnMei;
         private DataGridViewTextBoxColumn colZairyoMei;
-        private DataGridViewTextBoxColumn colHiritsu;
         private DataGridViewTextBoxColumn colKeiryoKeta;
         private DataGridViewTextBoxColumn colTanniKeta;
         private DataGridViewTextBoxColumn colShiyoMei;

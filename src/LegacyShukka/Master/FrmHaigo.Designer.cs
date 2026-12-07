@@ -65,7 +65,6 @@ namespace LegacyShukka.Master
             colTanniRyo = new DataGridViewTextBoxColumn();
             colZairyoKbn = new DataGridViewTextBoxColumn();
             colKeiryoKeta = new DataGridViewTextBoxColumn();
-            colKongoHiritsu = new DataGridViewTextBoxColumn();
             btnHanei = new Button();
             btnShinki = new Button();
             btnToroku = new Button();
@@ -266,7 +265,7 @@ namespace LegacyShukka.Master
             txtBiko.Location = new Point(430, 150);
             txtBiko.MaxLength = 200;
             txtBiko.Name = "txtBiko";
-            txtBiko.Size = new Size(358, 19);
+            txtBiko.Size = new Size(408, 19);
             txtBiko.TabIndex = 17;
             //
             // dgvTanni
@@ -276,14 +275,14 @@ namespace LegacyShukka.Master
             dgvTanni.AllowUserToResizeRows = false;
             dgvTanni.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             dgvTanni.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvTanni.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colBinKigo, colZairyoMei, colHiritsu, colHaigoRyo, colHaigoRetsuMei, colTanniRyo, colZairyoKbn, colKeiryoKeta, colKongoHiritsu });
+            dgvTanni.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colBinKigo, colZairyoMei, colHiritsu, colHaigoRyo, colHaigoRetsuMei, colTanniRyo, colZairyoKbn, colKeiryoKeta });
             dgvTanni.EditMode = DataGridViewEditMode.EditOnEnter;
             dgvTanni.Location = new Point(300, 180);
             dgvTanni.MultiSelect = false;
             dgvTanni.Name = "dgvTanni";
             dgvTanni.RowHeadersVisible = false;
             dgvTanni.SelectionMode = DataGridViewSelectionMode.CellSelect;
-            dgvTanni.Size = new Size(488, 368);
+            dgvTanni.Size = new Size(538, 368);
             dgvTanni.TabIndex = 18;
             //
             // colBinNo
@@ -310,7 +309,7 @@ namespace LegacyShukka.Master
             // colZairyoMei
             //
             colZairyoMei.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            colZairyoMei.MinimumWidth = 70;
+            colZairyoMei.MinimumWidth = 110;
             colZairyoMei.DefaultCellStyle = dataGridViewCellStyle2;
             colZairyoMei.HeaderText = "材料名";
             colZairyoMei.Name = "colZairyoMei";
@@ -320,11 +319,10 @@ namespace LegacyShukka.Master
             // colHiritsu
             //
             dataGridViewCellStyle4.Alignment = DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle4.BackColor = SystemColors.Control;
             colHiritsu.DefaultCellStyle = dataGridViewCellStyle4;
             colHiritsu.HeaderText = "比率";
+            colHiritsu.MaxInputLength = 5;
             colHiritsu.Name = "colHiritsu";
-            colHiritsu.ReadOnly = true;
             colHiritsu.SortMode = DataGridViewColumnSortMode.NotSortable;
             colHiritsu.Width = 50;
             //
@@ -373,17 +371,10 @@ namespace LegacyShukka.Master
             colKeiryoKeta.ReadOnly = true;
             colKeiryoKeta.Visible = false;
             //
-            // colKongoHiritsu
-            //
-            colKongoHiritsu.HeaderText = "反映に使った比率";
-            colKongoHiritsu.Name = "colKongoHiritsu";
-            colKongoHiritsu.ReadOnly = true;
-            colKongoHiritsu.Visible = false;
-            //
             // btnHanei
             //
             btnHanei.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnHanei.Location = new Point(300, 560);
+            btnHanei.Location = new Point(350, 560);
             btnHanei.Name = "btnHanei";
             btnHanei.Size = new Size(130, 28);
             btnHanei.TabIndex = 19;
@@ -394,7 +385,7 @@ namespace LegacyShukka.Master
             // btnShinki
             //
             btnShinki.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnShinki.Location = new Point(438, 560);
+            btnShinki.Location = new Point(488, 560);
             btnShinki.Name = "btnShinki";
             btnShinki.Size = new Size(80, 28);
             btnShinki.TabIndex = 20;
@@ -405,7 +396,7 @@ namespace LegacyShukka.Master
             // btnToroku
             //
             btnToroku.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnToroku.Location = new Point(528, 560);
+            btnToroku.Location = new Point(578, 560);
             btnToroku.Name = "btnToroku";
             btnToroku.Size = new Size(80, 28);
             btnToroku.TabIndex = 21;
@@ -416,7 +407,7 @@ namespace LegacyShukka.Master
             // btnSakujo
             //
             btnSakujo.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnSakujo.Location = new Point(618, 560);
+            btnSakujo.Location = new Point(668, 560);
             btnSakujo.Name = "btnSakujo";
             btnSakujo.Size = new Size(80, 28);
             btnSakujo.TabIndex = 22;
@@ -427,7 +418,7 @@ namespace LegacyShukka.Master
             // btnTojiru
             //
             btnTojiru.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnTojiru.Location = new Point(708, 560);
+            btnTojiru.Location = new Point(758, 560);
             btnTojiru.Name = "btnTojiru";
             btnTojiru.Size = new Size(80, 28);
             btnTojiru.TabIndex = 23;
@@ -531,7 +522,7 @@ namespace LegacyShukka.Master
             //
             AutoScaleDimensions = new SizeF(6F, 12F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 600);
+            ClientSize = new Size(850, 600);
             Controls.Add(dgvIchiran);
             Controls.Add(btnTojiru);
             Controls.Add(btnSakujo);
@@ -600,7 +591,6 @@ namespace LegacyShukka.Master
         private DataGridViewTextBoxColumn colTanniRyo;
         private DataGridViewTextBoxColumn colZairyoKbn;
         private DataGridViewTextBoxColumn colKeiryoKeta;
-        private DataGridViewTextBoxColumn colKongoHiritsu;
         private Button btnHanei;
         private Button btnShinki;
         private Button btnToroku;
