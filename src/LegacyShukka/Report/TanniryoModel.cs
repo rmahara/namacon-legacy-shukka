@@ -11,7 +11,7 @@ namespace LegacyShukka.Report;
 /// <param name="BinNo">ビン番号 1〜13（貯蔵ビンの並び。帳票の列は材料区分で決まる）</param>
 /// <param name="ZairyoKbn">材料区分 1 セメント、2 混和材、3 水、4 細骨材、5 粗骨材、6 混和剤</param>
 /// <param name="ZairyoMei">材料名（そのビンに入れている実際の材料名。帳票の列見出しには使わない）</param>
-/// <param name="KeiryoKeta">計量値の小数桁。設定値・計量値・配合計画値・出荷指示配合値と、帳票の丸めの行・〔A〕〔B〕・逆算した配合値の桁はすべてこれ</param>
+/// <param name="KeiryoKeta">計量値の小数桁。設定値・計量値・配合計画値・出荷指示配合値と、帳票の丸めの行・逆算した配合値の桁はこれ。単位量〔A〕〔B〕・設定値単位量はこれより1桁多い</param>
 /// <param name="Shiyo">true: 使用、false: 未使用（帳票の列に入れない）</param>
 /// <param name="BinKigo">ビン記号（例: S1）。帳票の列見出しの2行目に出す</param>
 public sealed record BinJoho(int BinNo, int ZairyoKbn, string ZairyoMei, int KeiryoKeta, bool Shiyo, string BinKigo = "");
@@ -103,7 +103,7 @@ public sealed record TanniryoNyuryoku(
 /// <param name="Midashi">列見出し（配合表の列の名前。TanniryoCalc.GetRetsuMei。例: 粗骨材①、細骨材計）</param>
 /// <param name="IsKei">細骨材計・粗骨材計の列なら true</param>
 /// <param name="Shiyo">使用中なら true。false の列はすべて空欄</param>
-/// <param name="KeiryoKeta">その列の小数桁（ビンの計量値の小数桁）。丸めの行・〔A〕〔B〕・逆算した配合値などに使う</param>
+/// <param name="KeiryoKeta">その列の小数桁（ビンの計量値の小数桁）。丸めの行・逆算した配合値などに使う。〔A〕〔B〕はこれより1桁多い</param>
 /// <param name="BinKigo">ビン記号（例: S1）。計の列とビンが入らない列は空文字</param>
 public sealed record TanniryoRetsuJoho(
     int Index,
@@ -264,7 +264,7 @@ public sealed class TanniryoKekka
     /// <summary>動荷重の設定値（T_DOKAJU.SETTEI_CHI。バッチごと）。〔A〕はこの値から出す</summary>
     public required IReadOnlyList<TanniryoBatchGyo> SetteiChi { get; init; }
 
-    /// <summary>設定値の単位量〔A〕（計の列は丸めた後の各骨材の合計）</summary>
+    /// <summary>設定値の単位量〔A〕（小数桁は KEIRYO_KETA ＋1。計の列は丸めた後の各骨材の合計）</summary>
     public required IReadOnlyList<decimal?> TanniA { get; init; }
 
     /// <summary>計量値（バッチごと）</summary>
@@ -273,7 +273,7 @@ public sealed class TanniryoKekka
     /// <summary>運搬車1台分計量値計</summary>
     public required IReadOnlyList<decimal?> KeiryoKei { get; init; }
 
-    /// <summary>運搬車1台平均単位量〔B〕（計の列は丸めた後の各骨材の合計）</summary>
+    /// <summary>運搬車1台平均単位量〔B〕（小数桁は KEIRYO_KETA ＋1。計の列は丸めた後の各骨材の合計）</summary>
     public required IReadOnlyList<decimal?> TanniB { get; init; }
 
     /// <summary>差（%）。丸めた後の値</summary>
@@ -325,7 +325,7 @@ public sealed class TanniryoKekka
 
     /// <summary>
     /// 帳票の上から順に、印字用の文字列にした行を返す（列は HyojiRetsu）。
-    /// 丸めの行・〔A〕〔B〕などの桁は列ごとの KEIRYO_KETA、途中の値（×容積割増、×練量、÷練量など）は小数4桁、
+    /// 丸めの行などの桁は列ごとの KEIRYO_KETA（〔A〕〔B〕・設定値単位量は KEIRYO_KETA ＋1）、途中の値（×容積割増、×練量、÷練量など）は小数4桁、
     /// 差は「+1%」「0%」「-1%」、基準は「±1%」、判定は「合格」「不合格」
     /// </summary>
     public IReadOnlyList<TanniryoInjiGyo> ToInjiGyo()

@@ -43,7 +43,7 @@ public class TanniryoCalcKisokuTests
     [Fact]
     public void 丸めた後の差で判定する_切り捨てで合格()
     {
-        // 差 1.4% → 丸めて 1% → 合格（セメントの桁は 0 なので A・B が整数になる値にする）
+        // 差 1.4% → 丸めて 1% → 合格（A・B が丸めの影響を受けない値にする）
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 1000m, 1014m) }));
 
         Assert.Equal(1m, kekka.Sa[R(CEMENT)]);
@@ -63,7 +63,7 @@ public class TanniryoCalcKisokuTests
     [Fact]
     public void マイナスの差も丸めた後の差で判定する_切り捨てで合格()
     {
-        // 差 -1.4% → 丸めて -1% → 判定基準 ±1% で合格（セメントの桁は 0 なので A・B が整数になる値にする）
+        // 差 -1.4% → 丸めて -1% → 判定基準 ±1% で合格（A・B が丸めの影響を受けない値にする）
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 1000m, 986m) }));
 
         Assert.Equal(-1m, kekka.Sa[R(CEMENT)]);
@@ -98,7 +98,7 @@ public class TanniryoCalcKisokuTests
     {
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 101.04m) }, gosaInjiKeta: 1));
 
-        // B = 101（セメントの計量値の小数桁 0）、差 = 1.0
+        // B = 101.0（セメントの計量値の小数桁 0 ＋1 の 1桁）、差 = 1.0
         Assert.Equal(1.0m, kekka.Sa[R(CEMENT)]);
         Assert.True(kekka.Gohi[R(CEMENT)]);
         var sa = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.Sa);
@@ -108,12 +108,12 @@ public class TanniryoCalcKisokuTests
     [Fact]
     public void 差は丸めた後のAとBで計算する()
     {
-        // 丸める前: A 100.4、B 101.5 → 差 1.096% → 1%（合格）
-        // 丸めた後（セメントの桁 0）: A 100、B 102 → 差 2% → 2%（不合格）
-        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.4m, 101.5m) }));
+        // 丸める前: A 100.04、B 101.45 → 差 1.409% → 1%（合格）
+        // 丸めた後（セメントの桁 0 ＋1 の 1桁）: A 100.0、B 101.5 → 差 1.5% → 2%（不合格）
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.04m, 101.45m) }));
 
-        Assert.Equal(100m, kekka.TanniA[R(CEMENT)]);
-        Assert.Equal(102m, kekka.TanniB[R(CEMENT)]);
+        Assert.Equal(100.0m, kekka.TanniA[R(CEMENT)]);
+        Assert.Equal(101.5m, kekka.TanniB[R(CEMENT)]);
         Assert.Equal(2m, kekka.Sa[R(CEMENT)]);
         Assert.False(kekka.Gohi[R(CEMENT)]);
     }
@@ -179,7 +179,8 @@ public class TanniryoCalcKisokuTests
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 0m, 0m) }));
         var a = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.TanniA);
 
-        Assert.Equal("0", a.Atai[H(kekka, CEMENT)]);
+        // 〔A〕はセメントの計量値の小数桁 0 より 1桁多く出す
+        Assert.Equal("0.0", a.Atai[H(kekka, CEMENT)]);
         // 値のない水は列も出さない（計算の中では空欄）
         Assert.Single(a.Atai);
         Assert.Null(kekka.TanniA[R(MIZU)]);

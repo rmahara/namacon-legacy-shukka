@@ -35,11 +35,11 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 設定値の単位量A()
     {
-        // 桁はビンの計量値の小数桁（水 1、混和剤 2、ほか 0）
-        AssertBins(Kekka.TanniA, 302m, 136.7m, 343m, 304m, 221m, 544m, 448m, 3.02m, 1.51m);
-        // 細骨材計は丸めた後の各骨材の合計（343 ＋ 304 ＋ 221）
-        Assert.Equal(868m, Kekka.TanniA[SAI]);
-        Assert.Equal(992m, Kekka.TanniA[SO]);
+        // 桁はビンの計量値の小数桁＋1（水 2、混和剤 3、ほか 1）
+        AssertBins(Kekka.TanniA, 302.4m, 136.72m, 343.1m, 304.0m, 221.2m, 544.4m, 448.5m, 3.024m, 1.508m);
+        // 細骨材計は丸めた後の各骨材の合計（343.1 ＋ 304.0 ＋ 221.2）
+        Assert.Equal(868.3m, Kekka.TanniA[SAI]);
+        Assert.Equal(992.9m, Kekka.TanniA[SO]);
     }
 
     [Fact]
@@ -51,9 +51,9 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 運搬車1台分平均単位量B()
     {
-        AssertBins(Kekka.TanniB, 302m, 135.4m, 342m, 304m, 217m, 543m, 452m, 3.01m, 1.49m);
-        Assert.Equal(863m, Kekka.TanniB[SAI]);
-        Assert.Equal(995m, Kekka.TanniB[SO]);
+        AssertBins(Kekka.TanniB, 301.9m, 135.44m, 341.5m, 304.2m, 217.0m, 542.5m, 452.4m, 3.011m, 1.495m);
+        Assert.Equal(862.7m, Kekka.TanniB[SAI]);
+        Assert.Equal(994.9m, Kekka.TanniB[SO]);
     }
 
     [Fact]

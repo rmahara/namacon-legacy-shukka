@@ -58,8 +58,8 @@ public class TanniryoInjiGyoTests
         var ketsugo = Gyo.Where(g => g.IsKetsugo).Select(g => g.Shubetsu).ToList();
         Assert.Equal(new[] { S.TanniA, S.TanniB, S.Sa, S.HanteiKijun, S.Hantei }, ketsugo);
 
-        Assert.Equal(new[] { "302", "136.7", "868", null, null, "992", null, "3.02", "1.51" }, Of(S.TanniA).Atai);
-        Assert.Equal(new[] { "302", "135.4", "863", null, null, "995", null, "3.01", "1.49" }, Of(S.TanniB).Atai);
+        Assert.Equal(new[] { "302.4", "136.72", "868.3", null, null, "992.9", null, "3.024", "1.508" }, Of(S.TanniA).Atai);
+        Assert.Equal(new[] { "301.9", "135.44", "862.7", null, null, "994.9", null, "3.011", "1.495" }, Of(S.TanniB).Atai);
         Assert.Equal(new[] { "0%", "-1%", "-1%", null, null, "0%", null, "0%", "-1%" }, Of(S.Sa).Atai);
         Assert.Equal(new[] { "±1%", "±1%", "±3%", null, null, "±3%", null, "±3%", "±3%" }, Of(S.HanteiKijun).Atai);
         Assert.Equal(new[] { "合格", "合格", "合格", null, null, "合格", null, "合格", "合格" }, Of(S.Hantei).Atai);

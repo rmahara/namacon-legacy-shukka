@@ -115,18 +115,24 @@ public sealed class TanniryoPrintTests : IDisposable
         Assert.Equal(TanniryoLayout.HONBUN_FONT_SIZE, layout.HonbunFontSize);
     }
 
-    /// <summary>計量値の桁（KEIRYO_KETA）で出す行（配合値、丸めの行、設定値、〔A〕〔B〕、逆算した配合値）</summary>
+    /// <summary>計量値の桁（KEIRYO_KETA）で出す行（配合値、丸めの行、設定値、計量値、逆算した配合値）</summary>
     private static readonly TanniryoGyoShubetsu[] TANNI_GYO =
     {
         TanniryoGyoShubetsu.HaigoKeikakuChi, TanniryoGyoShubetsu.ShukkaShijiChi, TanniryoGyoShubetsu.Marume,
-        TanniryoGyoShubetsu.SetteiChi, TanniryoGyoShubetsu.TanniA, TanniryoGyoShubetsu.KeiryoChi,
-        TanniryoGyoShubetsu.TanniB, TanniryoGyoShubetsu.GyakuMarume, TanniryoGyoShubetsu.GyakuMarume2, TanniryoGyoShubetsu.GyakusanHaigoChi,
+        TanniryoGyoShubetsu.SetteiChi, TanniryoGyoShubetsu.KeiryoChi,
+        TanniryoGyoShubetsu.GyakuMarume, TanniryoGyoShubetsu.GyakuMarume2, TanniryoGyoShubetsu.GyakusanHaigoChi,
+    };
+
+    /// <summary>計量値の桁より1桁多く出す単位量の行（設定値単位量、〔A〕〔B〕）</summary>
+    private static readonly TanniryoGyoShubetsu[] TANNI_TSUIKA_GYO =
+    {
+        TanniryoGyoShubetsu.SetteiTanni, TanniryoGyoShubetsu.TanniA, TanniryoGyoShubetsu.TanniB,
     };
 
     [Fact]
     public void 全部のサンプルの伝票で丸めの行は計量値の桁になり1ページに標準の文字の大きさで入る()
     {
-        // 丸めの行・〔A〕〔B〕・逆算した配合値はビンの計量値の小数桁（水 1、混和剤 2、ほか 0）。
+        // 丸めの行・逆算した配合値はビンの計量値の小数桁（水 1、混和剤 2、ほか 0）、〔A〕〔B〕・設定値単位量はそれより1桁多い。
         // サンプルの伝票（1〜2バッチ）は A4 縦の1ページに標準の文字の大きさで入り、値は列の幅に入る（右寄せで描く）
         foreach (DenpyoKey key in TanniryoCalc.GetDenpyoList("2000-01-01", "2099-12-31", null, null))
         {
@@ -139,8 +145,9 @@ public sealed class TanniryoPrintTests : IDisposable
             Assert.Equal(1, layout.PageSu);
             Assert.Equal(TanniryoLayout.HONBUN_FONT_SIZE, layout.HonbunFontSize);
             Assert.All(gyo.SelectMany(g => g.Atai), s => Assert.True(TanniryoLayout.SuiteiHaba(s, layout.HonbunFontSize) <= haba, no + " " + s));
-            foreach (var g in gyo.Where(g => TANNI_GYO.Contains(g.Shubetsu)))
+            foreach (var g in gyo.Where(g => TANNI_GYO.Contains(g.Shubetsu) || TANNI_TSUIKA_GYO.Contains(g.Shubetsu)))
             {
+                int tsuika = TANNI_TSUIKA_GYO.Contains(g.Shubetsu) ? 1 : 0;
                 for (int i = 0; i < g.Atai.Count; i++)
                 {
                     if (g.Atai[i] is not string s)
@@ -148,7 +155,7 @@ public sealed class TanniryoPrintTests : IDisposable
                         continue;
                     }
                     int shosu = s.Contains('.') ? s.Length - s.IndexOf('.') - 1 : 0;
-                    Assert.True(kekka.HyojiRetsu[i].KeiryoKeta == shosu, no + " " + g.Daimidashi + " " + kekka.HyojiRetsu[i].Midashi + " " + s);
+                    Assert.True(kekka.HyojiRetsu[i].KeiryoKeta + tsuika == shosu, no + " " + g.Daimidashi + " " + kekka.HyojiRetsu[i].Midashi + " " + s);
                 }
             }
         }

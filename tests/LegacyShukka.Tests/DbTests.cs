@@ -146,11 +146,11 @@ public sealed class DbTests : IDisposable
         Assert.Equal(3.75m, kekka.Header.SeizoRyo);
         Assert.Equal(1.015m, kekka.Header.YosekiWarimashi);
         Assert.Equal("普通 21-15-20 N", kekka.Header.Yobikata);
-        Assert.Equal(302m, kekka.TanniA[TestData.RETSU_CEMENT]);
-        Assert.Equal(3.02m, kekka.TanniA[TestData.RETSU_EKI1]);
-        Assert.Equal(863m, kekka.TanniB[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
+        Assert.Equal(302.4m, kekka.TanniA[TestData.RETSU_CEMENT]);
+        Assert.Equal(3.024m, kekka.TanniA[TestData.RETSU_EKI1]);
+        Assert.Equal(862.7m, kekka.TanniB[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
         Assert.Equal(-1m, kekka.Sa[TestData.RETSU_EKI2]);
-        Assert.Equal(136.7m, kekka.TanniA[TestData.RETSU_MIZU]);
+        Assert.Equal(136.72m, kekka.TanniA[TestData.RETSU_MIZU]);
         Assert.Equal(207m, kekka.GyakusanHaigoChi[TestData.RETSU_SAI3]);
         Assert.Equal(171.5m, kekka.GyakusanHaigoChi[TestData.RETSU_MIZU]);
         Assert.All(kekka.Gohi.Where(g => g.HasValue), g => Assert.True(g));
@@ -217,11 +217,11 @@ public sealed class DbTests : IDisposable
         // 設計書 9 の配合計画値: セメント 302、水 172.0、細骨材① 337、細骨材② 295、細骨材③ 211、粗骨材① 541、粗骨材② 443、混和剤① 3.02、混和剤② 1.51
         Assert.Equal(new decimal?[] { 302m, null, null, 172.0m, 337m, 295m, 211m, null, 541m, 443m, null, null, 3.02m, 1.51m, null },
             kekka.HaigoKeikakuChi);
-        // 〔A〕: 302、136.7、343、304、221、細骨材計 868、544、448、粗骨材計 992、3.02、1.51（設定計 ÷ 製造量 ÷ 容積割増）
-        Assert.Equal(new decimal?[] { 302m, null, null, 136.7m, 343m, 304m, 221m, 868m, 544m, 448m, null, 992m, 3.02m, 1.51m, null },
+        // 〔A〕: 302.4、136.72、343.1、304.0、221.2、細骨材計 868.3、544.4、448.5、粗骨材計 992.9、3.024、1.508（設定計 ÷ 製造量 ÷ 容積割増）
+        Assert.Equal(new decimal?[] { 302.4m, null, null, 136.72m, 343.1m, 304.0m, 221.2m, 868.3m, 544.4m, 448.5m, null, 992.9m, 3.024m, 1.508m, null },
             kekka.TanniA);
-        // 〔B〕: 302、135.4、342、304、217、細骨材計 863、543、452、粗骨材計 995、3.01、1.49（桁はビンの計量値の小数桁）
-        Assert.Equal(new decimal?[] { 302m, null, null, 135.4m, 342m, 304m, 217m, 863m, 543m, 452m, null, 995m, 3.01m, 1.49m, null },
+        // 〔B〕: 301.9、135.44、341.5、304.2、217.0、細骨材計 862.7、542.5、452.4、粗骨材計 994.9、3.011、1.495（桁はビンの計量値の小数桁＋1）
+        Assert.Equal(new decimal?[] { 301.9m, null, null, 135.44m, 341.5m, 304.2m, 217.0m, 862.7m, 542.5m, 452.4m, null, 994.9m, 3.011m, 1.495m, null },
             kekka.TanniB);
         // 1バッチ目の表面水率: 2.6、3.4、5.1、0.6、1.3
         Assert.Equal(new decimal?[] { null, null, null, null, 2.6m, 3.4m, 5.1m, null, 0.6m, 1.3m, null, null, null, null, null },

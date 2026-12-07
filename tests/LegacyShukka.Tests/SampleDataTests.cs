@@ -158,7 +158,7 @@ public sealed class SampleDataTests : GamenTestBase
         }
 
         // 12/02 002-01-01 水（ビン 7）+3%、12/03 001-01-02 セメント（ビン 8）+2%、12/03 002-01-02 混和材①（ビン 9）+3%、
-        // 12/04 003-01-01 混和剤②（ビン 12）-4%（12/03 002-01-02 は〔A〕30・〔B〕31。混和材の基準は ±2% なので +3% で不合格）
+        // 12/04 003-01-01 混和剤②（ビン 12）-4%（12/03 002-01-02 は〔A〕29.6・〔B〕30.5。混和材の基準は ±2% なので +3% で不合格）
         Assert.Equal(new[]
         {
             "2026-12-02 002-01-01 7 +3", "2026-12-03 001-01-02 8 +2", "2026-12-03 002-01-02 9 +3", "2026-12-04 003-01-01 12 -4",
@@ -166,13 +166,14 @@ public sealed class SampleDataTests : GamenTestBase
     }
 
     [Fact]
-    public void 不合格の12月3日002_01_02は混和材1のAが30でBが31で差が3パーセント()
+    public void 不合格の12月3日002_01_02は混和材1の差が3パーセント()
     {
         var k = TanniryoCalc.Sakusei(TestData.Dk("2026-12-03", "002-01-02"));
         int i = k.Retsu.Single(r => r.BinNo == 9).Index;
 
-        Assert.Equal(30m, k.TanniA[i]);
-        Assert.Equal(31m, k.TanniB[i]);
+        // 混和材の桁は 0、〔A〕〔B〕は 1桁。〔A〕29.6、〔B〕30.5 → 差 3.04% → 丸めて +3%
+        Assert.Equal(29.6m, k.TanniA[i]);
+        Assert.Equal(30.5m, k.TanniB[i]);
         Assert.Equal(3m, k.Sa[i]);
         Assert.Equal(2m, k.HanteiKijun[i]);
         Assert.False(k.Gohi[i]);
@@ -184,9 +185,9 @@ public sealed class SampleDataTests : GamenTestBase
         var k = TanniryoCalc.Sakusei(TestData.Dk("2026-12-03", "002-02-01"));
         int i = k.Retsu.Single(r => r.BinNo == 8).Index;
 
-        // セメントの桁は 0。〔A〕270、〔B〕273 → 差 1.11% → 丸めて +1%（基準 ±1% ちょうど）で合格
-        Assert.Equal(270m, k.TanniA[i]);
-        Assert.Equal(273m, k.TanniB[i]);
+        // セメントの桁は 0、〔A〕〔B〕は 1桁。〔A〕270.0、〔B〕272.7 → 差 1.00% → 丸めて +1%（基準 ±1% ちょうど）で合格
+        Assert.Equal(270.0m, k.TanniA[i]);
+        Assert.Equal(272.7m, k.TanniB[i]);
         Assert.Equal(1m, k.Sa[i]);
         Assert.Equal(1m, k.HanteiKijun[i]);
         Assert.True(k.Gohi[i]);

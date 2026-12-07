@@ -21,7 +21,7 @@ namespace LegacyShukka.Master
             public int BinNo { get; set; }
             public int ZairyoKbn { get; set; }
             public string ZairyoMei { get; set; } = "";
-            /// <summary>計量値の小数桁（設定値・計量値・配合表単位量と、帳票の〔A〕〔B〕・戻し量・戻し後の桁）</summary>
+            /// <summary>計量値の小数桁（設定値・計量値・配合表単位量と、帳票の戻し量・戻し後の桁。帳票の〔A〕〔B〕はこれより1桁多い）</summary>
             public int KeiryoKeta { get; set; }
             public bool IsShiyo { get; set; }
 

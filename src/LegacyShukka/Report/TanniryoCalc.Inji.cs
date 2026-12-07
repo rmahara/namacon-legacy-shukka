@@ -183,16 +183,16 @@ public static partial class TanniryoCalc
             AddBatch(TanniryoGyoShubetsu.HyomensuiHosei, Kigo('i', "表面水補正"), TANNI_KG_M3, b => Tochu(Of(_k.HyomensuiHosei, b)));
             AddBatch(TanniryoGyoShubetsu.YoryoHenko, Kigo('j', "容量変更"), TANNI_KG, b => Tochu(Of(_k.YoryoHenko, b)), true);
             AddBatch(TanniryoGyoShubetsu.SetteiChi, Kigo('k', "設定値"), TANNI_KG, b => Keta(Of(_k.JunsanSetteiChi, b)));
-            AddBatch(TanniryoGyoShubetsu.SetteiTanni, Kigo('m', "設定値単位量"), TANNI_KG_M3, b => Keta(Of(_k.SetteiTanni, b), r => r.KeiryoKeta + 1));
+            AddBatch(TanniryoGyoShubetsu.SetteiTanni, Kigo('m', "設定値単位量"), TANNI_KG_M3, b => Keta(Of(_k.SetteiTanni, b), r => r.KeiryoKeta + TANNI_KETA_TSUIKA));
         }
 
         /// <summary>判定の行（〔A〕〜合否判定）。骨材の〔A〕〔B〕と判定は区分ごとに結合する</summary>
         public void AddHantei()
         {
-            Add(TanniryoGyoShubetsu.TanniA, "設定値の単位量〔A〕", TANNI_KG_M3, Ketsugo(i => FormatSuchi(_k.TanniA[i], _k.Retsu[i].KeiryoKeta)), true);
+            Add(TanniryoGyoShubetsu.TanniA, "設定値の単位量〔A〕", TANNI_KG_M3, Ketsugo(i => FormatSuchi(_k.TanniA[i], _k.Retsu[i].KeiryoKeta + TANNI_KETA_TSUIKA)), true);
             AddBatch(TanniryoGyoShubetsu.KeiryoChi, Kigo('n', "計量値"), TANNI_KG, b => Keta(Of(_k.KeiryoChi, b)));
             Add(TanniryoGyoShubetsu.KeiryoKei, Kigo('p', "運搬車1台分計量値計"), TANNI_KG, Keta(_k.KeiryoKei));
-            Add(TanniryoGyoShubetsu.TanniB, "運搬車1台平均単位量〔B〕", TANNI_KG_M3, Ketsugo(i => FormatSuchi(_k.TanniB[i], _k.Retsu[i].KeiryoKeta)), true);
+            Add(TanniryoGyoShubetsu.TanniB, "運搬車1台平均単位量〔B〕", TANNI_KG_M3, Ketsugo(i => FormatSuchi(_k.TanniB[i], _k.Retsu[i].KeiryoKeta + TANNI_KETA_TSUIKA)), true);
             Add(TanniryoGyoShubetsu.Sa, "差（B－A）÷A×100", "", Ketsugo(i => FormatSa(_k.Sa[i], _k.GosaInjiKeta)), true);
             Add(TanniryoGyoShubetsu.HanteiKijun, "合否判定基準", "", Ketsugo(i => FormatKijun(_k.HanteiKijun[i])), true);
             Add(TanniryoGyoShubetsu.Hantei, "合否判定", "", Ketsugo(i => FormatGohi(_k.Gohi[i])), true);

@@ -38,6 +38,12 @@ public static partial class TanniryoCalc
     private const int DEFAULT_KEIRYO_KETA = 0;
 
     /// <summary>
+    /// 単位量（〔A〕〔B〕・設定値単位量）を計量値の小数桁（KEIRYO_KETA）より何桁多く出すか。
+    /// 計量値の桁で丸めると丸めの誤差が大きくなるため、1桁多く丸める
+    /// </summary>
+    internal const int TANNI_KETA_TSUIKA = 1;
+
+    /// <summary>
     /// 材料区分ごとの帳票の列の位置（0 始まり、①②③の順）。列の数がその区分のビンの数の上限
     /// </summary>
     private static readonly IReadOnlyDictionary<int, int[]> KBN_RETSU = new Dictionary<int, int[]>
@@ -513,7 +519,7 @@ public static partial class TanniryoCalc
     }
 
     /// <summary>
-    /// 単位量〔A〕〔B〕＝ 丸め（合計 ÷ 製造量 ÷ 容積割増、KEIRYO_KETA）。
+    /// 単位量〔A〕〔B〕＝ 丸め（合計 ÷ 製造量 ÷ 容積割増、KEIRYO_KETA ＋ 1）。
     /// 計の列は丸めた後の各骨材の値の合計
     /// </summary>
     private static decimal?[] TanniRyo(IReadOnlyList<TanniryoRetsuJoho> retsu, decimal?[] goukei, decimal? warukazu)
@@ -523,7 +529,7 @@ public static partial class TanniryoCalc
         {
             if (goukei[r.Index] is decimal kei && warukazu is decimal waru)
             {
-                tanni[r.Index] = Marume.Round(kei / waru, r.KeiryoKeta);
+                tanni[r.Index] = Marume.Round(kei / waru, r.KeiryoKeta + TANNI_KETA_TSUIKA);
             }
         }
         tanni[RETSU_SAIKOTSUZAI_KEI] = KubunGoukei(retsu, tanni, ZairyoKbn.SAIKOTSUZAI);
