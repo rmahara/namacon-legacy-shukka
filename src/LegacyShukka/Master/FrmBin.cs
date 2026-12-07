@@ -1,11 +1,13 @@
 using System.Data;
 using LegacyShukka.Common;
-using LegacyShukka.Report;
 
 namespace LegacyShukka.Master
 {
     /// <summary>
-    /// 計量ビンマスタ
+    /// 計量ビンマスタ。
+    /// 材料名はそのビンに入れている実際の材料名（例: 砕石2005、陸砂）。「粗骨材①」のような配合表の列の名前は持たない
+    /// （材料区分と区分の中のビン番号の順番から TanniryoCalc.GetRetsuMei で作る）。
+    /// ビン記号と、配合情報で「配合表単位量に反映」するときに材料区分の単位量を分ける比率もここで登録する
     /// </summary>
     public partial class FrmBin : Form
     {
@@ -18,23 +20,16 @@ namespace LegacyShukka.Master
 
         // 入力欄の桁数
         private const int KETA_BIN_NO = 2;
-        private const int KETA_ZAIRYO_MEI = 20;
+        internal const int KETA_ZAIRYO_MEI = 20;
+        internal const int KETA_BIN_KIGO = 5;
+
+        // 比率（%）の桁（整数3桁、小数1桁）と、材料区分の比率の合計
+        private const int KETA_HIRITSU_SEISU = 3;
+        private const int KETA_HIRITSU_SHOSU = 1;
+        private const decimal HIRITSU_GOKEI = 100m;
 
         /// <summary>新規のビンを入力しているときは true（一覧のビンを表示しているときは false）</summary>
         private bool _isShinki;
-
-        /// <summary>
-        /// ビンの1件分の値
-        /// </summary>
-        internal sealed class BinData
-        {
-            public int BinNo { get; set; }
-            public int ZairyoKbn { get; set; }
-            public string ZairyoMei { get; set; } = "";
-            public int KeiryoKeta { get; set; }
-            public int TanniKeta { get; set; }
-            public bool IsShiyo { get; set; }
-        }
 
         public FrmBin()
         {
@@ -111,13 +106,15 @@ namespace LegacyShukka.Master
                 string msg = _isShinki
                     ? "ビン番号 " + data.BinNo + " を追加します。よろしいですか？"
                     : "ビン番号 " + data.BinNo + " を更新します。よろしいですか？";
-                // 使用中のビンの小数桁を減らすときは、そのことを知らせて「いいえ」を既定にする
-                string? keikoku = GetKetaGenshoKakunin(data);
-                if (keikoku != null)
+                // 使用中のビンの小数桁を減らすとき、材料区分の比率の合計が 100 でないときは、
+                // そのことを知らせて「いいえ」を既定にする（エラーにはしない）
+                string[] keikoku = new[] { GetKetaGenshoKakunin(data), GetHiritsuGokeiKakunin(data) }
+                    .OfType<string>().ToArray();
+                if (keikoku.Length > 0)
                 {
-                    msg = keikoku + "\n\n" + msg;
+                    msg = string.Join("\n\n", keikoku) + "\n\n" + msg;
                 }
-                if (!GamenUtil.Confirm(this, msg, keikoku != null))
+                if (!GamenUtil.Confirm(this, msg, keikoku.Length > 0))
                 {
                     return;
                 }
@@ -194,6 +191,15 @@ namespace LegacyShukka.Master
         }
 
         /// <summary>
+        /// 一覧を作り直してビンを選び、入力欄に表示する
+        /// </summary>
+        internal void SelectBin(int binNo)
+        {
+            ShowIchiran(binNo.ToString());
+            ShowSentakuGyo();
+        }
+
+        /// <summary>
         /// 入力欄を空にして、新規入力の状態にする
         /// </summary>
         private void ClearInput()
@@ -205,6 +211,8 @@ namespace LegacyShukka.Master
             txtZairyoMei.Text = "";
             txtKeiryoKeta.Text = "";
             txtTanniKeta.Text = "";
+            txtBinKigo.Text = "";
+            txtHiritsu.Text = "";
             chkShiyoFlg.Checked = true;
         }
 
@@ -224,6 +232,8 @@ namespace LegacyShukka.Master
             txtZairyoMei.Text = DbAccess.ToStr(drv["ZAIRYO_MEI"]);
             txtKeiryoKeta.Text = DbAccess.ToStr(drv["KEIRYO_KETA"]);
             txtTanniKeta.Text = DbAccess.ToStr(drv["TANNI_KETA"]);
+            txtBinKigo.Text = DbAccess.ToStr(drv["BIN_KIGO"]);
+            txtHiritsu.Text = NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(drv["HIRITSU"]), KETA_HIRITSU_SHOSU);
             chkShiyoFlg.Checked = DbAccess.ToInt(drv["SHIYO_FLG"]) == 1;
         }
 
@@ -235,8 +245,40 @@ namespace LegacyShukka.Master
             return CheckBinNo()
                 && GamenUtil.CheckCombo(this, cboZairyoKbn, "材料区分")
                 && GamenUtil.CheckMojiretsu(this, txtZairyoMei, "材料名", true, KETA_ZAIRYO_MEI)
+                && CheckBinKigo()
                 && CheckKeta(txtKeiryoKeta, "計量値の小数桁")
-                && CheckKeta(txtTanniKeta, "単位量の小数桁");
+                && CheckKeta(txtTanniKeta, "単位量の小数桁")
+                && CheckHiritsu();
+        }
+
+        /// <summary>
+        /// ビン記号のチェック（必須、半角英数字 5 文字以内、ほかのビンと重ならない）。
+        /// CheckBinNo のあとに呼ぶこと（ビン番号は整数として正しい）
+        /// </summary>
+        private bool CheckBinKigo()
+        {
+            if (!IsBinKigoOk(txtBinKigo.Text))
+            {
+                return GamenUtil.ShowNyuryokuError(this,
+                    "ビン記号は半角英数字 " + KETA_BIN_KIGO + " 文字以内で入力してください（例: G1）。", txtBinKigo);
+            }
+            if (IsBinKigoJufuku(txtBinKigo.Text, NyuryokuCheck.ToInt(txtBinNo.Text)))
+            {
+                return GamenUtil.ShowNyuryokuError(this,
+                    "ビン記号 " + txtBinKigo.Text.Trim() + " はほかのビンで使われています。", txtBinKigo);
+            }
+            return true;
+        }
+
+        /// <summary>比率のチェック（空欄可。0 より大きく 100 以下の小数1桁まで）</summary>
+        private bool CheckHiritsu()
+        {
+            if (IsHiritsuOk(txtHiritsu.Text))
+            {
+                return true;
+            }
+            return GamenUtil.ShowNyuryokuError(this,
+                "比率は 0 より大きく 100 以下の数値（小数1桁まで）を入力してください。空欄でもかまいません。", txtHiritsu);
         }
 
         /// <summary>ビン番号のチェック（1～13）</summary>
@@ -298,147 +340,9 @@ namespace LegacyShukka.Master
                 KeiryoKeta = NyuryokuCheck.ToInt(txtKeiryoKeta.Text),
                 TanniKeta = NyuryokuCheck.ToInt(txtTanniKeta.Text),
                 IsShiyo = chkShiyoFlg.Checked,
+                BinKigo = txtBinKigo.Text.Trim(),
+                Hiritsu = NyuryokuCheck.ToDecimalOrNull(txtHiritsu.Text),
             };
-        }
-
-        // ============================================================
-        // DB の処理（テストから呼ぶので internal static にしている）
-        // ============================================================
-
-        /// <summary>材料区分のコンボボックス用の一覧（"1 セメント" など）</summary>
-        private static DataTable GetZairyoKbnList()
-        {
-            var dt = new DataTable();
-            dt.Columns.Add("ZAIRYO_KBN", typeof(string));
-            dt.Columns.Add("HYOJI", typeof(string));
-            for (int kbn = ZairyoKbn.CEMENT; kbn <= ZairyoKbn.Max; kbn++)
-            {
-                dt.Rows.Add(kbn.ToString(), kbn + " " + ZairyoKbn.GetMei(kbn));
-            }
-            return dt;
-        }
-
-        /// <summary>一覧のデータ（ビン番号順）。材料区分の名前と使用の表示を足す</summary>
-        internal static DataTable GetIchiran()
-        {
-            var dt = DbAccess.Query(
-                "SELECT BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG FROM M_BIN ORDER BY BIN_NO");
-            dt.Columns.Add("ZAIRYO_KBN_MEI", typeof(string));
-            dt.Columns.Add("SHIYO_MEI", typeof(string));
-            foreach (DataRow row in dt.Rows)
-            {
-                row["ZAIRYO_KBN_MEI"] = ZairyoKbn.GetMei(DbAccess.ToInt(row["ZAIRYO_KBN"]) ?? 0);
-                row["SHIYO_MEI"] = DbAccess.ToInt(row["SHIYO_FLG"]) == 1 ? "使用" : "未使用";
-            }
-            return dt;
-        }
-
-        /// <summary>ビン番号が登録済みか</summary>
-        internal static bool IsSonzai(int binNo)
-        {
-            return DbHojo.Exists("SELECT COUNT(*) FROM M_BIN WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", binNo));
-        }
-
-        /// <summary>
-        /// 登録する（トランザクション）。
-        /// isShinki が true（新規）のときは追加し、ビン番号がすでにあれば例外にする（既存のビンを置き換えない）。
-        /// false（一覧のビンを直す）のときは、ビン番号があれば更新、なければ追加
-        /// </summary>
-        internal static void SaveBin(BinData data, bool isShinki)
-        {
-            DbAccess.RunInTransaction((cn, tran) =>
-            {
-                bool isSonzai = DbHojo.Exists(cn, tran, "SELECT COUNT(*) FROM M_BIN WHERE BIN_NO = @BIN_NO",
-                    DbAccess.P("@BIN_NO", data.BinNo));
-                if (isShinki && isSonzai)
-                {
-                    throw new InvalidOperationException("ビン番号 " + data.BinNo + " はすでに登録されています。");
-                }
-                string sql = isSonzai
-                    ? "UPDATE M_BIN SET ZAIRYO_KBN = @ZAIRYO_KBN, ZAIRYO_MEI = @ZAIRYO_MEI, KEIRYO_KETA = @KEIRYO_KETA, " +
-                      "TANNI_KETA = @TANNI_KETA, SHIYO_FLG = @SHIYO_FLG WHERE BIN_NO = @BIN_NO"
-                    : "INSERT INTO M_BIN (BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG) " +
-                      "VALUES (@BIN_NO, @ZAIRYO_KBN, @ZAIRYO_MEI, @KEIRYO_KETA, @TANNI_KETA, @SHIYO_FLG)";
-                DbAccess.Execute(cn, tran, sql,
-                    DbAccess.P("@BIN_NO", data.BinNo),
-                    DbAccess.P("@ZAIRYO_KBN", data.ZairyoKbn),
-                    DbAccess.P("@ZAIRYO_MEI", data.ZairyoMei),
-                    DbAccess.P("@KEIRYO_KETA", data.KeiryoKeta),
-                    DbAccess.P("@TANNI_KETA", data.TanniKeta),
-                    DbAccess.P("@SHIYO_FLG", data.IsShiyo ? 1 : 0));
-            });
-        }
-
-        /// <summary>
-        /// 小数桁を減らすときの確認のメッセージを返す。確認がいらないときは null
-        /// </summary>
-        internal static string? GetKetaGenshoKakunin(BinData data)
-        {
-            DataTable dt = DbAccess.Query("SELECT KEIRYO_KETA, TANNI_KETA FROM M_BIN WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", data.BinNo));
-            if (dt.Rows.Count == 0)
-            {
-                return null;
-            }
-            bool isGensho = data.KeiryoKeta < (DbAccess.ToInt(dt.Rows[0]["KEIRYO_KETA"]) ?? 0)
-                         || data.TanniKeta < (DbAccess.ToInt(dt.Rows[0]["TANNI_KETA"]) ?? 0);
-            if (!isGensho || !IsShiyoChu(data.BinNo))
-            {
-                return null;
-            }
-            return "このビンは使用中です（動荷重または配合表単位量で使われています）。\n" +
-                   "小数桁を減らしても既存のデータは変更されませんが、帳票の表示桁が変わります。";
-        }
-
-        /// <summary>
-        /// 材料区分のビンの数が上限（帳票のその区分の列の数）を超えるときのエラーメッセージを返す。超えないときは null。
-        /// 使用を外したビンも数に入れる（帳票の列を取るため）
-        /// </summary>
-        internal static string? GetKbnJogenError(BinData data)
-        {
-            int jogen = TanniryoCalc.GetBinSuMax(data.ZairyoKbn);
-            long hoka = DbHojo.Count("SELECT COUNT(*) FROM M_BIN WHERE ZAIRYO_KBN = @ZAIRYO_KBN AND BIN_NO <> @BIN_NO",
-                DbAccess.P("@ZAIRYO_KBN", data.ZairyoKbn), DbAccess.P("@BIN_NO", data.BinNo));
-            if (hoka < jogen)
-            {
-                return null;
-            }
-            return ZairyoKbn.GetMei(data.ZairyoKbn) + "のビンは " + jogen + " つまでです（帳票の" +
-                   ZairyoKbn.GetMei(data.ZairyoKbn) + "の列が " + jogen + " 列のため）。\n" +
-                   "使わなくなったビンを削除するか、ほかの材料区分にしてから登録してください。";
-        }
-
-        /// <summary>配合表単位量・動荷重で使われているビンか</summary>
-        private static bool IsShiyoChu(int binNo)
-        {
-            return DbHojo.Exists("SELECT COUNT(*) FROM M_HAIGO_TANNI WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", binNo))
-                || DbHojo.Exists("SELECT COUNT(*) FROM T_DOKAJU WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", binNo));
-        }
-
-        /// <summary>
-        /// 削除できない理由を返す。削除できるときは null。
-        /// 配合表単位量・動荷重で使われているビンは削除できない（使わなくなったビンは「使用」を外す）
-        /// </summary>
-        internal static string? GetSakujoFukaRiyu(int binNo)
-        {
-            long tanni = DbHojo.Count("SELECT COUNT(*) FROM M_HAIGO_TANNI WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", binNo));
-            if (tanni > 0)
-            {
-                return "このビンは配合表単位量（" + tanni + " 件）で使われているため、削除できません。\n" +
-                       "使わなくなったビンは「使用する」を外して登録してください。";
-            }
-            long dokaju = DbHojo.Count("SELECT COUNT(*) FROM T_DOKAJU WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", binNo));
-            if (dokaju > 0)
-            {
-                return "このビンは動荷重（" + dokaju + " 件）で使われているため、削除できません。\n" +
-                       "使わなくなったビンは「使用する」を外して登録してください。";
-            }
-            return null;
-        }
-
-        /// <summary>削除する（削除できるかは GetSakujoFukaRiyu で先に調べること）</summary>
-        internal static void DeleteBin(int binNo)
-        {
-            DbAccess.Execute("DELETE FROM M_BIN WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", binNo));
         }
     }
 }

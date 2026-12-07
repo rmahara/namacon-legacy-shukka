@@ -15,7 +15,6 @@ public class FormSmokeTests
         { typeof(FrmMenu), "生コン出荷管理 メニュー" },
         { typeof(FrmKeiyaku), "契約マスタ（現場情報）" },
         { typeof(FrmHaigo), "配合情報" },
-        { typeof(FrmHaigoTanni), "配合表単位量マスタ" },
         { typeof(FrmBin), "計量ビンマスタ" },
         { typeof(FrmYotei), "出荷予定" },
         { typeof(FrmJisseki), "出荷実績" },

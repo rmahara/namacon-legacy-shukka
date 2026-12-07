@@ -89,10 +89,10 @@ internal static class TestData
         int[] bins = { BIN_CEMENT, BIN_MIZU, BIN_SAI1, BIN_SAI2, BIN_SAI3, BIN_SO1, BIN_SO2, BIN_EKI1, BIN_EKI2 };
         decimal[] keikaku = { 302m, 172m, 337m, 295m, 211m, 541m, 443m, 3.020m, 1.510m };
         decimal?[] hiritsu = { null, null, 40m, 35m, 25m, 55m, 45m, null, null };
-        decimal[] settei1 = { 615m, 272m, 704m, 621m, 452m, 1108m, 914m, 6.150m, 3.074m };
-        decimal[] settei2 = { 538m, 246m, 614m, 541m, 394m, 970m, 797m, 5.380m, 2.690m };
-        decimal[] keiryo1 = { 616m, 271m, 695m, 618m, 444m, 1105m, 921m, 6.100m, 3.040m };
-        decimal[] keiryo2 = { 537m, 246m, 609m, 545m, 386m, 966m, 806m, 5.400m, 2.660m };
+        decimal[] settei1 = { 613m, 271m, 702m, 619m, 450m, 1105m, 911m, 6.131m, 3.065m };
+        decimal[] settei2 = { 536m, 245m, 612m, 540m, 392m, 967m, 795m, 5.364m, 2.682m };
+        decimal[] keiryo1 = { 614m, 270m, 693m, 616m, 442m, 1102m, 918m, 6.081m, 3.031m };
+        decimal[] keiryo2 = { 535m, 245m, 607m, 542m, 384m, 963m, 804m, 5.384m, 2.652m };
         decimal?[] sui1 = { null, null, 2.6m, 3.4m, 5.1m, 0.6m, 1.3m, null, null };
         decimal?[] sui2 = { null, null, 2.2m, 3.0m, 4.7m, 0.6m, 1.0m, null, null };
 
@@ -105,7 +105,7 @@ internal static class TestData
             dokaju.Add(new DokajuJoho(2, bins[i], 1.75m, settei2[i], keiryo2[i], sui2[i]));
         }
 
-        var header = Header(3.75m, 1.018m) with
+        var header = Header(3.75m, 1.015m) with
         {
             ShukkaNo = "901-02",
             HaigoNo = "A04163",

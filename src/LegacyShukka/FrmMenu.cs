@@ -29,11 +29,6 @@ namespace LegacyShukka
             OpenForm<FrmHaigo>();
         }
 
-        private void btnHaigoTanni_Click(object? sender, EventArgs e)
-        {
-            OpenForm<FrmHaigoTanni>();
-        }
-
         private void btnBin_Click(object? sender, EventArgs e)
         {
             OpenForm<FrmBin>();

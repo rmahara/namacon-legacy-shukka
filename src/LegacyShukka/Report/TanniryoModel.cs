@@ -10,7 +10,7 @@ namespace LegacyShukka.Report;
 /// </summary>
 /// <param name="BinNo">ビン番号 1〜13（貯蔵ビンの並び。帳票の列は材料区分で決まる）</param>
 /// <param name="ZairyoKbn">材料区分 1 セメント、2 混和材、3 水、4 細骨材、5 粗骨材、6 混和剤</param>
-/// <param name="ZairyoMei">材料名（帳票の列見出し）</param>
+/// <param name="ZairyoMei">材料名（そのビンに入れている実際の材料名。帳票の列見出しには使わない）</param>
 /// <param name="KeiryoKeta">設定値・計量値・配合計画値の小数桁</param>
 /// <param name="TanniKeta">単位量（A、B、戻し量、戻し後）の小数桁</param>
 /// <param name="Shiyo">true: 使用、false: 未使用（列を残して空欄にする）</param>
@@ -27,7 +27,7 @@ public sealed record HaigoTanniJoho(int BinNo, decimal? TanniRyo, decimal? Kongo
 /// <summary>
 /// 動荷重1行分（T_DOKAJU の1行。1バッチ×1ビン）
 /// </summary>
-/// <param name="BatchNo">バッチ番号（その出荷日の通し番号。1〜）</param>
+/// <param name="BatchNo">バッチ数（T_DOKAJU.BATCH_NO。その伝票の中の番号。1〜）</param>
 /// <param name="BinNo">ビン番号</param>
 /// <param name="NeriRyo">そのバッチの練量（m³）</param>
 /// <param name="SetteiChi">設定値</param>
@@ -85,7 +85,7 @@ public sealed record TanniryoNyuryoku(
 /// <param name="Index">列の位置 0〜14</param>
 /// <param name="BinNo">ビン番号。細骨材計・粗骨材計の列と、ビンが入らない列は null</param>
 /// <param name="ZairyoKbn">材料区分。計の列は 4（細骨材）または 5（粗骨材）。ビンが入らない列は 0</param>
-/// <param name="Midashi">列見出し（M_BIN.ZAIRYO_MEI、または「細骨材計」「粗骨材計」）</param>
+/// <param name="Midashi">列見出し（配合表の列の名前。TanniryoCalc.GetRetsuMei。例: 粗骨材①、細骨材計）</param>
 /// <param name="IsKei">細骨材計・粗骨材計の列なら true</param>
 /// <param name="Shiyo">使用中なら true。false の列はすべて空欄</param>
 /// <param name="KeiryoKeta">設定値・計量値・配合計画値の小数桁</param>
@@ -103,7 +103,7 @@ public sealed record TanniryoRetsuJoho(
 /// <summary>
 /// バッチごとの行（表面水率、設定値、計量値）
 /// </summary>
-/// <param name="BatchNo">バッチ番号</param>
+/// <param name="BatchNo">バッチ数（その伝票の中の番号）</param>
 /// <param name="NeriRyo">練量（m³）</param>
 /// <param name="Atai">15列の値。値がない所は null</param>
 public sealed record TanniryoBatchGyo(int BatchNo, decimal? NeriRyo, IReadOnlyList<decimal?> Atai);
@@ -153,7 +153,7 @@ public enum TanniryoGyoShubetsu
 /// <param name="Shubetsu">行の種類</param>
 /// <param name="Daimidashi">大見出し（例: 「設定値」「許容差 (B-A)÷A×100」）。同じ大見出しの行が続く</param>
 /// <param name="Shomidashi">小見出し（例: 「1バッチ目 練量 2.25」「平均値」「差」）。ない行は空文字</param>
-/// <param name="BatchNo">バッチごとの行ならバッチ番号（1日の通し番号。小見出しの「nバッチ目」は伝票の中での順番）、それ以外は null</param>
+/// <param name="BatchNo">バッチごとの行ならバッチ数（その伝票の中の番号。小見出しの「nバッチ目」の n）、それ以外は null</param>
 /// <param name="Atai">15列の印字文字列。空欄は null</param>
 public sealed record TanniryoInjiGyo(
     TanniryoGyoShubetsu Shubetsu,

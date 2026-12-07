@@ -32,7 +32,6 @@ namespace LegacyShukka
             grpMaster = new GroupBox();
             btnKeiyaku = new Button();
             btnHaigo = new Button();
-            btnHaigoTanni = new Button();
             btnBin = new Button();
             grpShukka = new GroupBox();
             btnYotei = new Button();
@@ -60,7 +59,6 @@ namespace LegacyShukka
             //
             grpMaster.Controls.Add(btnKeiyaku);
             grpMaster.Controls.Add(btnHaigo);
-            grpMaster.Controls.Add(btnHaigoTanni);
             grpMaster.Controls.Add(btnBin);
             grpMaster.Location = new Point(12, 48);
             grpMaster.Name = "grpMaster";
@@ -89,22 +87,12 @@ namespace LegacyShukka
             btnHaigo.UseVisualStyleBackColor = true;
             btnHaigo.Click += btnHaigo_Click;
             //
-            // btnHaigoTanni
-            //
-            btnHaigoTanni.Location = new Point(20, 105);
-            btnHaigoTanni.Name = "btnHaigoTanni";
-            btnHaigoTanni.Size = new Size(170, 30);
-            btnHaigoTanni.TabIndex = 2;
-            btnHaigoTanni.Text = "配合表単位量マスタ";
-            btnHaigoTanni.UseVisualStyleBackColor = true;
-            btnHaigoTanni.Click += btnHaigoTanni_Click;
-            //
             // btnBin
             //
-            btnBin.Location = new Point(20, 145);
+            btnBin.Location = new Point(20, 105);
             btnBin.Name = "btnBin";
             btnBin.Size = new Size(170, 30);
-            btnBin.TabIndex = 3;
+            btnBin.TabIndex = 2;
             btnBin.Text = "計量ビンマスタ";
             btnBin.UseVisualStyleBackColor = true;
             btnBin.Click += btnBin_Click;
@@ -210,7 +198,6 @@ namespace LegacyShukka
         private GroupBox grpMaster;
         private Button btnKeiyaku;
         private Button btnHaigo;
-        private Button btnHaigoTanni;
         private Button btnBin;
         private GroupBox grpShukka;
         private Button btnYotei;

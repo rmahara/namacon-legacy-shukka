@@ -63,6 +63,48 @@ public static class TanniryoCalc
         [KBN_KONWAZAI_EKI] = new[] { 12, 13, 14 },
     };
 
+    /// <summary>区分の中の順番を表す丸数字（①②③）</summary>
+    private static readonly string[] MARU_SUJI = { "①", "②", "③" };
+
+    /// <summary>
+    /// 配合表の列の名前（0〜14 の列の位置ごと。例: 粗骨材①）。材料区分の名前 ＋ 区分の中の順番の丸数字で作る。
+    /// 列が1つの区分（セメント、水）は丸数字を付けない。計の列は「細骨材計」「粗骨材計」
+    /// </summary>
+    private static readonly string[] RETSU_MEI = MakeRetsuMei();
+
+    private static string[] MakeRetsuMei()
+    {
+        var mei = new string[RETSU_SU];
+        foreach (var (kbn, retsu) in KBN_RETSU)
+        {
+            for (int i = 0; i < retsu.Length; i++)
+            {
+                mei[retsu[i]] = ZairyoKbn.GetMei(kbn) + (retsu.Length == 1 ? "" : MARU_SUJI[i]);
+            }
+        }
+        mei[RETSU_SAIKOTSUZAI_KEI] = ZairyoKbn.GetMei(KBN_SAIKOTSUZAI) + "計";
+        mei[RETSU_SOKOTSUZAI_KEI] = ZairyoKbn.GetMei(KBN_SOKOTSUZAI) + "計";
+        return mei;
+    }
+
+    /// <summary>
+    /// 配合表の列の名前（例: 粗骨材①）。帳票（単位量計量印字記録）と納入書の列見出し、配合情報の「配合表の列」に使う。
+    /// ビンの材料名（M_BIN.ZAIRYO_MEI。実際の材料名）とは別で、材料区分と区分の中のビン番号の順番だけで決まる
+    /// </summary>
+    /// <param name="retsu">列の位置（0〜14）</param>
+    public static string GetRetsuMei(int retsu)
+    {
+        return RETSU_MEI[retsu];
+    }
+
+    /// <summary>
+    /// ビン番号 → 配合表の列の名前（例: 粗骨材①）の対応。列の対応は GetBinRetsu と同じ（使用を外したビンも順番に数える）
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> GetBinRetsuMei(IEnumerable<BinJoho> bins)
+    {
+        return GetBinRetsu(bins).ToDictionary(kv => kv.Key, kv => RETSU_MEI[kv.Value]);
+    }
+
     /// <summary>
     /// 材料区分ごとのビンの数の上限（帳票の列の数）。区分が不正なら 0
     /// </summary>
@@ -306,7 +348,10 @@ public static class TanniryoCalc
         };
     }
 
-    /// <summary>15列の列情報を作る。ビンが入らない列は空欄（未使用）</summary>
+    /// <summary>
+    /// 15列の列情報を作る。ビンが入らない列は空欄（未使用。見出しもなし）。
+    /// 見出しは配合表の列の名前（GetRetsuMei。例: 粗骨材①）で、ビンの材料名（実際の材料名）は使わない
+    /// </summary>
     private static IReadOnlyList<TanniryoRetsuJoho> MakeRetsu(IReadOnlyList<BinJoho> bins, IReadOnlyDictionary<int, int> binRetsu)
     {
         var binByNo = bins.GroupBy(b => b.BinNo).ToDictionary(g => g.Key, g => g.First());
@@ -314,14 +359,14 @@ public static class TanniryoCalc
         foreach (var (binNo, idx) in binRetsu)
         {
             BinJoho b = binByNo[binNo];
-            list[idx] = new TanniryoRetsuJoho(idx, binNo, b.ZairyoKbn, b.ZairyoMei, false, b.Shiyo, b.KeiryoKeta, b.TanniKeta);
+            list[idx] = new TanniryoRetsuJoho(idx, binNo, b.ZairyoKbn, RETSU_MEI[idx], false, b.Shiyo, b.KeiryoKeta, b.TanniKeta);
         }
         for (int idx = 0; idx < RETSU_SU; idx++)
         {
             list[idx] ??= new TanniryoRetsuJoho(idx, null, 0, "", false, false, DEFAULT_KEIRYO_KETA, DEFAULT_TANNI_KETA);
         }
-        list[RETSU_SAIKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SAIKOTSUZAI_KEI, KBN_SAIKOTSUZAI, "細骨材計", list);
-        list[RETSU_SOKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SOKOTSUZAI_KEI, KBN_SOKOTSUZAI, "粗骨材計", list);
+        list[RETSU_SAIKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SAIKOTSUZAI_KEI, KBN_SAIKOTSUZAI, RETSU_MEI[RETSU_SAIKOTSUZAI_KEI], list);
+        list[RETSU_SOKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SOKOTSUZAI_KEI, KBN_SOKOTSUZAI, RETSU_MEI[RETSU_SOKOTSUZAI_KEI], list);
         return list.Select(r => r!).ToList();
     }
 
@@ -603,26 +648,26 @@ public static class TanniryoCalc
         gyo.Add(Gyo(TanniryoGyoShubetsu.KongoHiritsu, "骨材の混合比率", "", k.KongoHiritsu.Select(FormatNormal)));
         gyo.Add(Gyo(TanniryoGyoShubetsu.HaigoKeikakuChi, "配合計画値（単位量）", "", Suchi(k.HaigoKeikakuChi, keiryoKeta)));
 
-        // 「nバッチ目」はその伝票の中での順番（バッチ番号の小さい順）。バッチ番号は1日の通し番号なので帳票には出さない
-        foreach (var (b, junban) in BatchJunban(k.HyomensuiRitsu))
+        // 「nバッチ目」はバッチ数（T_DOKAJU.BATCH_NO。その伝票の中の番号）の値をそのまま出す。当日累計バッチ数は帳票には出さない
+        foreach (TanniryoBatchGyo b in BatchJun(k.HyomensuiRitsu))
         {
-            gyo.Add(Gyo(TanniryoGyoShubetsu.HyomensuiRitsu, "骨材の表面水率", BatchMidashi(junban),
+            gyo.Add(Gyo(TanniryoGyoShubetsu.HyomensuiRitsu, "骨材の表面水率", BatchMidashi(b.BatchNo),
                 b.Atai.Select(v => FormatSuchi(v, HYOMENSUI_KETA)), b.BatchNo));
         }
         gyo.Add(Gyo(TanniryoGyoShubetsu.HyomensuiRitsuHeikin, "骨材の表面水率", "平均値",
             k.HyomensuiRitsuHeikin.Select(v => FormatSuchi(v, HYOMENSUI_KETA))));
 
-        foreach (var (b, junban) in BatchJunban(k.SetteiChi))
+        foreach (TanniryoBatchGyo b in BatchJun(k.SetteiChi))
         {
             string neri = b.NeriRyo is decimal n ? " 練量 " + FormatSuchi(n, 2) : "";
-            gyo.Add(Gyo(TanniryoGyoShubetsu.SetteiChi, "設定値", BatchMidashi(junban) + neri, Suchi(b.Atai, keiryoKeta), b.BatchNo));
+            gyo.Add(Gyo(TanniryoGyoShubetsu.SetteiChi, "設定値", BatchMidashi(b.BatchNo) + neri, Suchi(b.Atai, keiryoKeta), b.BatchNo));
         }
         gyo.Add(Gyo(TanniryoGyoShubetsu.SetteiKei, "設定計", "", Suchi(k.SetteiKei, keiryoKeta)));
         gyo.Add(Gyo(TanniryoGyoShubetsu.TanniA, "設定値の単位量〔A〕", "", Suchi(k.TanniA, tanniKeta)));
 
-        foreach (var (b, junban) in BatchJunban(k.KeiryoChi))
+        foreach (TanniryoBatchGyo b in BatchJun(k.KeiryoChi))
         {
-            gyo.Add(Gyo(TanniryoGyoShubetsu.KeiryoChi, "計量値", BatchMidashi(junban), Suchi(b.Atai, keiryoKeta), b.BatchNo));
+            gyo.Add(Gyo(TanniryoGyoShubetsu.KeiryoChi, "計量値", BatchMidashi(b.BatchNo), Suchi(b.Atai, keiryoKeta), b.BatchNo));
         }
         gyo.Add(Gyo(TanniryoGyoShubetsu.KeiryoKei, "計量値計", "", Suchi(k.KeiryoKei, keiryoKeta)));
         gyo.Add(Gyo(TanniryoGyoShubetsu.TanniB, "運搬車1台分平均単位量〔B〕", "", Suchi(k.TanniB, tanniKeta)));
@@ -638,16 +683,16 @@ public static class TanniryoCalc
         return gyo;
     }
 
-    /// <summary>「nバッチ目」の見出し（junban はその伝票の中での順番。1 から）</summary>
-    private static string BatchMidashi(int junban)
+    /// <summary>「nバッチ目」の見出し（batchNo はバッチ数。その伝票の中の番号）</summary>
+    private static string BatchMidashi(int batchNo)
     {
-        return junban.ToString(CultureInfo.InvariantCulture) + "バッチ目";
+        return batchNo.ToString(CultureInfo.InvariantCulture) + "バッチ目";
     }
 
-    /// <summary>バッチごとの行を、バッチ番号の小さい順に、伝票の中での順番（1 から）と組にして返す</summary>
-    private static IEnumerable<(TanniryoBatchGyo Gyo, int Junban)> BatchJunban(IReadOnlyList<TanniryoBatchGyo> batchGyo)
+    /// <summary>バッチごとの行を、バッチ数の小さい順に返す</summary>
+    private static IEnumerable<TanniryoBatchGyo> BatchJun(IReadOnlyList<TanniryoBatchGyo> batchGyo)
     {
-        return batchGyo.OrderBy(b => b.BatchNo).Select((b, i) => (b, i + 1));
+        return batchGyo.OrderBy(b => b.BatchNo);
     }
 
     private static IEnumerable<string?> Suchi(IReadOnlyList<decimal?> values, int[] keta)

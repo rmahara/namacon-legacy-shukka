@@ -279,7 +279,7 @@ public sealed class TanniryoLayout
     /// <summary>
     /// 列見出しの印字のしかたを決める。標準の大きさで幅に入ればそのまま1行。
     /// 入らないときは、1行のまま縮めるのと2行に分けて縮めるのとで、文字が大きくなる方にする。
-    /// 表の文字の下限（HONBUN_FONT_SIZE_MIN）は使わない（材料名が長くても隣の列に重ねない）
+    /// 表の文字の下限（HONBUN_FONT_SIZE_MIN）は使わない（見出しが長くても隣の列に重ねない）
     /// </summary>
     /// <param name="midashi">列見出し</param>
     /// <param name="haba">セルの幅（左右の余白を除く）</param>

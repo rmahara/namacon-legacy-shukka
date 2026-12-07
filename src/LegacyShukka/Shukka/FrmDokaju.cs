@@ -6,12 +6,17 @@ namespace LegacyShukka.Shukka
     /// <summary>
     /// 動荷重（表面水含む）。
     /// 出荷日を選ぶ → その日に製造したバッチを計量時刻順に一覧 → 行を選んで直すか「新規」でバッチを追加する。
-    /// バッチ番号はその出荷日の累計計量回数（1日の通し番号）で、同じ出荷日の中で伝票をまたいで重複させない
+    /// バッチの番号は2つ持つ。
+    /// ・当日累計バッチ数（RUIKEI_BATCH_NO）: その出荷日の製造順の通し番号。伝票や予定をまたいで続き、同じ出荷日の中で重複させない
+    /// ・バッチ数（BATCH_NO）: その伝票の中の番号（2バッチ練りなら 1、2）。同じ伝票の中で重複させない。伝票とバッチ数でバッチを決める
     /// </summary>
     public partial class FrmDokaju : Form
     {
-        // バッチ番号の桁（1～999。1日の累計計量回数なので3桁にしている）
-        private const int KETA_BATCH_NO = 3;
+        // 当日累計バッチ数の桁（1～999。1日の製造順の通し番号なので3桁にしている）
+        private const int KETA_RUIKEI_BATCH_NO = 3;
+
+        // バッチ数の桁（1～99。伝票の中の番号）
+        private const int KETA_BATCH_NO = 2;
 
         // 練量の桁（整数2桁、小数2桁。m³）
         private const int KETA_NERI_SEISU = 2;
@@ -47,12 +52,17 @@ namespace LegacyShukka.Shukka
         }
 
         /// <summary>
-        /// バッチ単位の値（入力欄の出荷No・バッチ番号・計量時刻・練量）
+        /// バッチ単位の値（入力欄の出荷No・バッチ数・当日累計バッチ数・計量時刻・練量）
         /// </summary>
         internal sealed class BatchData
         {
             public string ShukkaNo { get; set; } = "";
+
+            /// <summary>バッチ数（その伝票の中の番号）</summary>
             public int BatchNo { get; set; }
+
+            /// <summary>当日累計バッチ数（その出荷日の通し番号）</summary>
+            public int RuikeiBatchNo { get; set; }
 
             /// <summary>計量時刻（HH:mm）</summary>
             public string KeiryoJikoku { get; set; } = "";
@@ -101,7 +111,14 @@ namespace LegacyShukka.Shukka
 
         private void cboShukkaNo_SelectionChangeCommitted(object? sender, EventArgs e)
         {
-            lblShukkaJoho.Text = GetShukkaJoho();
+            try
+            {
+                ChangeShinkiShukka();
+            }
+            catch (Exception ex)
+            {
+                GamenUtil.ShowException(this, "伝票の情報を読み込めませんでした。", ex);
+            }
         }
 
         private void dgvBatch_CellClick(object? sender, DataGridViewCellEventArgs e)
@@ -182,19 +199,20 @@ namespace LegacyShukka.Shukka
                 return;
             }
             dgvMeisai.EndEdit();
-            if (!CheckBatch() || !CheckMeisai() || !CheckBatchNoJufuku())
+            if (!CheckBatch() || !CheckMeisai() || !CheckBatchNoJufuku() || !CheckRuikeiBatchNoJufuku())
             {
                 return;
             }
             var data = GetBatchData();
+            string batch = "バッチ数 " + data.BatchNo + "（当日累計 " + data.RuikeiBatchNo + "）";
             string msg = _isShinki
-                ? "出荷No " + data.ShukkaNo + " にバッチ " + data.BatchNo + " を追加します。よろしいですか？"
-                : "出荷No " + data.ShukkaNo + " のバッチ " + data.BatchNo + " を更新します。よろしいですか？";
+                ? "出荷No " + data.ShukkaNo + " に" + batch + "を追加します。よろしいですか？"
+                : "出荷No " + data.ShukkaNo + " の" + batch + "を更新します。よろしいですか？";
             if (!GamenUtil.Confirm(this, msg))
             {
                 return;
             }
-            SaveBatch(data.ShukkaNo, data.BatchNo, data.KeiryoJikoku, data.NeriRyo, GetMeisaiData(), _isShinki);
+            SaveBatch(data.ShukkaNo, data.BatchNo, data.RuikeiBatchNo, data.KeiryoJikoku, data.NeriRyo, GetMeisaiData(), _isShinki);
             ShowBatchIchiran();
             SelectBatch(data.ShukkaNo, data.BatchNo);
             GamenUtil.ShowInfo(this, "登録しました。");
@@ -212,7 +230,7 @@ namespace LegacyShukka.Shukka
                 GamenUtil.ShowNyuryokuError(this, "削除するバッチを一覧から選んでください。", dgvBatch);
                 return;
             }
-            if (!GamenUtil.Confirm(this, "出荷No " + shukkaNo + " のバッチ " + batchNo + " を削除します。よろしいですか？", true))
+            if (!GamenUtil.Confirm(this, "出荷No " + shukkaNo + " のバッチ数 " + batchNo + " のバッチを削除します。よろしいですか？", true))
             {
                 return;
             }
@@ -334,18 +352,19 @@ namespace LegacyShukka.Shukka
         }
 
         /// <summary>
-        /// 表示するバッチの、DB から読んだ値（計量時刻・練量・ビンごとの値）
+        /// 表示するバッチの、DB から読んだ値（当日累計バッチ数・計量時刻・練量・ビンごとの値）
         /// </summary>
-        private sealed record BatchYomikomi(string KeiryoJikoku, decimal? NeriRyo, DataTable Meisai);
+        private sealed record BatchYomikomi(int? RuikeiBatchNo, string KeiryoJikoku, decimal? NeriRyo, DataTable Meisai);
 
         /// <summary>表示するバッチの値を DB から全部読む（画面は変えない）</summary>
         private static BatchYomikomi YomuBatch(string shukkaNo, int batchNo)
         {
-            return new BatchYomikomi(GetKeiryoJikoku(shukkaNo, batchNo), GetNeriRyo(shukkaNo, batchNo), GetMeisai(shukkaNo, batchNo));
+            return new BatchYomikomi(GetRuikeiBatchNo(shukkaNo, batchNo), GetKeiryoJikoku(shukkaNo, batchNo),
+                GetNeriRyo(shukkaNo, batchNo), GetMeisai(shukkaNo, batchNo));
         }
 
         /// <summary>
-        /// 登録済みのバッチを表示する（出荷Noとバッチ番号は変えられない）。
+        /// 登録済みのバッチを表示する（出荷Noとバッチ数は変えられない。当日累計バッチ数は直せる）。
         /// 値は先に YomuBatch で全部読んでおき、ここでは DB を読まずに画面の状態をまとめて切り替える
         /// （読む途中で DB の例外が出たときに、新規の状態や入力途中の値と食い違わないようにするため）
         /// </summary>
@@ -357,6 +376,8 @@ namespace LegacyShukka.Shukka
             lblShukkaJoho.Text = GetShukkaJoho();
             txtBatchNo.Text = batchNo.ToString();
             txtBatchNo.ReadOnly = true;
+            txtRuikeiBatchNo.Text = yomikomi.RuikeiBatchNo?.ToString() ?? "";
+            txtRuikeiBatchNo.ReadOnly = false;
             txtKeiryoJikoku.Text = yomikomi.KeiryoJikoku;
             txtNeriRyo.Text = NyuryokuCheck.FormatSuchi(yomikomi.NeriRyo, KETA_NERI_SHOSU);
             ShowMeisai(yomikomi.Meisai);
@@ -364,7 +385,7 @@ namespace LegacyShukka.Shukka
 
         /// <summary>
         /// 新規バッチの入力状態にする。伝票はその日の伝票から選ぶ（表示していたバッチの伝票を初めから選んでおく）。
-        /// バッチ番号はその出荷日の最大＋1（変えてもよい）
+        /// 当日累計バッチ数はその出荷日の最大＋1、バッチ数はその伝票の最大＋1（どちらも変えてもよい）
         /// </summary>
         internal void ShowShinkiBatch()
         {
@@ -374,12 +395,27 @@ namespace LegacyShukka.Shukka
             GamenUtil.SelectCombo(cboShukkaNo, shukkaNo);
             cboShukkaNo.Enabled = true;
             lblShukkaJoho.Text = GetShukkaJoho();
-            txtBatchNo.Text = GetNextBatchNo(GetSentakuShukkaBi()).ToString();
+            txtBatchNo.Text = shukkaNo == "" ? "" : GetNextBatchNo(shukkaNo).ToString();
             txtBatchNo.ReadOnly = false;
+            txtRuikeiBatchNo.Text = GetNextRuikeiBatchNo(GetSentakuShukkaBi()).ToString();
+            txtRuikeiBatchNo.ReadOnly = false;
             txtKeiryoJikoku.Text = "";
             txtNeriRyo.Text = "";
             // まだないバッチ（番号 0）を読むと、使用中のビンが空欄で並ぶ
             ShowMeisai(GetMeisai("", 0));
+        }
+
+        /// <summary>
+        /// 新規のバッチで伝票を選び直したとき、伝票の情報とバッチ数の初期値（その伝票の最大＋1）を出し直す
+        /// </summary>
+        internal void ChangeShinkiShukka()
+        {
+            lblShukkaJoho.Text = GetShukkaJoho();
+            string shukkaNo = GetSentakuShukkaNo();
+            if (_isShinki && shukkaNo != "")
+            {
+                txtBatchNo.Text = GetNextBatchNo(shukkaNo).ToString();
+            }
         }
 
         /// <summary>バッチの入力欄と一覧を空にする（その日にバッチがないとき）</summary>
@@ -391,6 +427,8 @@ namespace LegacyShukka.Shukka
             lblShukkaJoho.Text = "";
             txtBatchNo.Text = "";
             txtBatchNo.ReadOnly = true;
+            txtRuikeiBatchNo.Text = "";
+            txtRuikeiBatchNo.ReadOnly = true;
             txtKeiryoJikoku.Text = "";
             txtNeriRyo.Text = "";
             dgvMeisai.Rows.Clear();
@@ -410,6 +448,7 @@ namespace LegacyShukka.Shukka
                 int keta = DbAccess.ToInt(row["KEIRYO_KETA"]) ?? 0;
                 int idx = dgvMeisai.Rows.Add(
                     DbAccess.ToStr(row["BIN_NO"]),
+                    DbAccess.ToStr(row["BIN_KIGO"]),
                     DbAccess.ToStr(row["ZAIRYO_MEI"]),
                     kbn,
                     keta,
@@ -434,16 +473,12 @@ namespace LegacyShukka.Shukka
         // 入力チェック
         // ============================================================
 
-        /// <summary>バッチ番号・計量時刻・練量のチェック</summary>
+        /// <summary>当日累計バッチ数・バッチ数・計量時刻・練量のチェック</summary>
         private bool CheckBatch()
         {
-            if (!GamenUtil.CheckSuchi(this, txtBatchNo, "バッチ番号", true, KETA_BATCH_NO, 0))
+            if (!CheckBangou(txtRuikeiBatchNo, "当日累計バッチ数", KETA_RUIKEI_BATCH_NO) || !CheckBangou(txtBatchNo, "バッチ数", KETA_BATCH_NO))
             {
                 return false;
-            }
-            if (NyuryokuCheck.ToInt(txtBatchNo.Text) < 1)
-            {
-                return GamenUtil.ShowNyuryokuError(this, "バッチ番号は 1 以上を入力してください。", txtBatchNo);
             }
             if (!GamenUtil.CheckTime(this, txtKeiryoJikoku, "計量時刻", true))
             {
@@ -460,9 +495,22 @@ namespace LegacyShukka.Shukka
             return true;
         }
 
+        /// <summary>番号（必須、1 以上の整数、keta 桁以内）のチェック</summary>
+        private bool CheckBangou(TextBox txt, string komoku, int keta)
+        {
+            if (!GamenUtil.CheckSuchi(this, txt, komoku, true, keta, 0))
+            {
+                return false;
+            }
+            if (NyuryokuCheck.ToInt(txt.Text) < 1)
+            {
+                return GamenUtil.ShowNyuryokuError(this, komoku + "は 1 以上を入力してください。", txt);
+            }
+            return true;
+        }
+
         /// <summary>
-        /// 新規のバッチ番号が、その出荷日にすでに使われていないかのチェック
-        /// （同じ伝票の既存のバッチを丸ごと置き換えない。ほかの伝票と番号を重ねない）
+        /// 新規のバッチ数が、その伝票ですでに使われていないかのチェック（同じ伝票の既存のバッチを丸ごと置き換えない）
         /// </summary>
         private bool CheckBatchNoJufuku()
         {
@@ -470,16 +518,40 @@ namespace LegacyShukka.Shukka
             {
                 return true;
             }
+            string shukkaNo = GetSentakuShukkaNo();
             int batchNo = NyuryokuCheck.ToInt(txtBatchNo.Text);
-            string shiyoNo = GetBatchShiyoShukkaNo(GetSentakuShukkaBi(), batchNo);
+            if (!IsBatchSonzai(shukkaNo, batchNo))
+            {
+                return true;
+            }
+            return GamenUtil.ShowNyuryokuError(this,
+                "バッチ数 " + batchNo + " は、出荷No " + shukkaNo + " ですでに使っています。\n" +
+                "バッチ数は伝票の中の番号です。ほかの番号（次の番号は " + GetNextBatchNo(shukkaNo) + "）を入力してください。",
+                txtBatchNo);
+        }
+
+        /// <summary>
+        /// 当日累計バッチ数が、その出荷日のほかのバッチと重ならないかのチェック。
+        /// 登録済みのバッチで番号を変えていないときは調べない（前の版の DB で重なっていても、ほかの値は直せるようにする）
+        /// </summary>
+        private bool CheckRuikeiBatchNoJufuku()
+        {
+            string shukkaNo = GetSentakuShukkaNo();
+            int batchNo = NyuryokuCheck.ToInt(txtBatchNo.Text);
+            int ruikei = NyuryokuCheck.ToInt(txtRuikeiBatchNo.Text);
+            if (!_isShinki && GetRuikeiBatchNo(shukkaNo, batchNo) == ruikei)
+            {
+                return true;
+            }
+            string shiyoNo = GetRuikeiShiyoShukkaNo(GetSentakuShukkaBi(), ruikei, shukkaNo, batchNo);
             if (shiyoNo == "")
             {
                 return true;
             }
             return GamenUtil.ShowNyuryokuError(this,
-                "バッチ番号 " + batchNo + " は、この出荷日に出荷No " + shiyoNo + " で使っています。\n" +
-                "バッチ番号は1日の通し番号です。ほかの番号（次の番号は " + GetNextBatchNo(GetSentakuShukkaBi()) + "）を入力してください。",
-                txtBatchNo);
+                "当日累計バッチ数 " + ruikei + " は、この出荷日に出荷No " + shiyoNo + " で使っています。\n" +
+                "当日累計バッチ数は1日の通し番号です。ほかの番号（次の番号は " + GetNextRuikeiBatchNo(GetSentakuShukkaBi()) + "）を入力してください。",
+                txtRuikeiBatchNo);
         }
 
         /// <summary>
@@ -591,6 +663,7 @@ namespace LegacyShukka.Shukka
             {
                 ShukkaNo = GetSentakuShukkaNo(),
                 BatchNo = NyuryokuCheck.ToInt(txtBatchNo.Text),
+                RuikeiBatchNo = NyuryokuCheck.ToInt(txtRuikeiBatchNo.Text),
                 KeiryoJikoku = txtKeiryoJikoku.Text.Trim(),
                 NeriRyo = NyuryokuCheck.ToDecimal(txtNeriRyo.Text),
             };
@@ -618,157 +691,6 @@ namespace LegacyShukka.Shukka
                 });
             }
             return list;
-        }
-
-        // ============================================================
-        // DB の処理（テストから呼ぶので internal static にしている）
-        // ============================================================
-
-        /// <summary>
-        /// 新規のバッチで選ぶ、出荷日（yyyy-MM-dd）の伝票の一覧（発時刻順）。表示用の配合・製造量も持つ
-        /// </summary>
-        internal static DataTable GetShukkaList(string shukkaBi)
-        {
-            return DbAccess.Query(
-                "SELECT J.SHUKKA_NO, J.SHUKKA_NO || '　' || IFNULL(J.HATSU_JIKOKU, '') || '　' || IFNULL(K.GENBA_MEI, '') AS HYOJI, " +
-                "J.HAIGO_NO, J.SEIZO_RYO " +
-                "FROM T_JISSEKI J " +
-                "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = J.KEIYAKU_CD " +
-                "WHERE J.SHUKKA_BI = @SHUKKA_BI " +
-                "ORDER BY J.HATSU_JIKOKU, J.SHUKKA_NO",
-                DbAccess.P("@SHUKKA_BI", shukkaBi));
-        }
-
-        /// <summary>
-        /// 出荷日（yyyy-MM-dd）に製造したバッチの一覧。計量時刻順（同じ時刻はバッチ番号順）。
-        /// 伝票の車番・現場名・配合番号と、バッチの練量を付ける。
-        /// 計量時刻が未入力（前の版の DB）のバッチは空文字で、一覧の先頭に出る
-        /// （NULL のままだと、先頭の行が NULL のとき DataTable の列の型が文字列にならないので空文字にする）
-        /// </summary>
-        internal static DataTable GetBatchIchiran(string shukkaBi)
-        {
-            return DbAccess.Query(
-                "SELECT IFNULL(MAX(D.KEIRYO_JIKOKU), '') AS KEIRYO_JIKOKU, D.BATCH_NO, D.SHUKKA_NO, J.SHA_BAN, K.GENBA_MEI, J.HAIGO_NO, " +
-                "MAX(D.NERI_RYO) AS NERI_RYO " +
-                "FROM T_DOKAJU D " +
-                "JOIN T_JISSEKI J ON J.SHUKKA_NO = D.SHUKKA_NO " +
-                "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = J.KEIYAKU_CD " +
-                "WHERE J.SHUKKA_BI = @SHUKKA_BI " +
-                "GROUP BY D.SHUKKA_NO, D.BATCH_NO, J.SHA_BAN, K.GENBA_MEI, J.HAIGO_NO " +
-                "ORDER BY KEIRYO_JIKOKU, D.BATCH_NO, D.SHUKKA_NO",
-                DbAccess.P("@SHUKKA_BI", shukkaBi));
-        }
-
-        /// <summary>
-        /// バッチのビンごとの値。使用中のビンと、そのバッチに登録済みのビンを行にする（未登録の値は NULL）
-        /// </summary>
-        internal static DataTable GetMeisai(string shukkaNo, int batchNo)
-        {
-            return DbAccess.Query(
-                "SELECT B.BIN_NO, B.ZAIRYO_MEI, B.ZAIRYO_KBN, B.KEIRYO_KETA, D.SETTEI_CHI, D.KEIRYO_CHI, D.HYOMENSUI_RITSU " +
-                "FROM M_BIN B " +
-                "LEFT JOIN T_DOKAJU D ON D.BIN_NO = B.BIN_NO AND D.SHUKKA_NO = @SHUKKA_NO AND D.BATCH_NO = @BATCH_NO " +
-                "WHERE B.SHIYO_FLG = 1 OR D.BIN_NO IS NOT NULL " +
-                "ORDER BY B.BIN_NO",
-                DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo));
-        }
-
-        /// <summary>バッチの練量（バッチがなければ null）</summary>
-        internal static decimal? GetNeriRyo(string shukkaNo, int batchNo)
-        {
-            return DbAccess.ToDecimal(DbAccess.Scalar(
-                "SELECT MAX(NERI_RYO) FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO AND BATCH_NO = @BATCH_NO",
-                DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo)));
-        }
-
-        /// <summary>バッチの計量時刻（バッチがない・未入力なら空文字）</summary>
-        internal static string GetKeiryoJikoku(string shukkaNo, int batchNo)
-        {
-            return DbAccess.ToStr(DbAccess.Scalar(
-                "SELECT MAX(KEIRYO_JIKOKU) FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO AND BATCH_NO = @BATCH_NO",
-                DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo)));
-        }
-
-        /// <summary>次のバッチ番号（その出荷日の最大＋1。その日のバッチがなければ 1）</summary>
-        internal static int GetNextBatchNo(string shukkaBi)
-        {
-            object? value = DbAccess.Scalar(
-                "SELECT IFNULL(MAX(D.BATCH_NO), 0) + 1 FROM T_DOKAJU D " +
-                "JOIN T_JISSEKI J ON J.SHUKKA_NO = D.SHUKKA_NO WHERE J.SHUKKA_BI = @SHUKKA_BI",
-                DbAccess.P("@SHUKKA_BI", shukkaBi));
-            return DbAccess.ToInt(value) ?? 1;
-        }
-
-        /// <summary>バッチが登録済みか</summary>
-        internal static bool IsBatchSonzai(string shukkaNo, int batchNo)
-        {
-            return DbHojo.Exists("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO AND BATCH_NO = @BATCH_NO",
-                DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo));
-        }
-
-        /// <summary>出荷日（yyyy-MM-dd）にバッチ番号を使っている伝票の出荷No（使っていなければ空文字）</summary>
-        internal static string GetBatchShiyoShukkaNo(string shukkaBi, int batchNo)
-        {
-            return DbAccess.ToStr(DbAccess.Scalar(
-                "SELECT MIN(D.SHUKKA_NO) FROM T_DOKAJU D JOIN T_JISSEKI J ON J.SHUKKA_NO = D.SHUKKA_NO " +
-                "WHERE J.SHUKKA_BI = @SHUKKA_BI AND D.BATCH_NO = @BATCH_NO",
-                DbAccess.P("@SHUKKA_BI", shukkaBi), DbAccess.P("@BATCH_NO", batchNo)));
-        }
-
-        /// <summary>
-        /// バッチを登録する（トランザクション）。そのバッチの行をいったん消して、gyoList の行を入れ直す。
-        /// 計量時刻と練量はバッチ単位の値なので、すべてのビンの行に同じ値を入れる。
-        /// isShinki が true のときは、その出荷日にすでにある番号なら例外にする（既存のバッチを置き換えない）
-        /// </summary>
-        internal static void SaveBatch(string shukkaNo, int batchNo, string keiryoJikoku, decimal neriRyo,
-            IReadOnlyCollection<DokajuGyo> gyoList, bool isShinki)
-        {
-            if (gyoList.Count == 0)
-            {
-                throw new InvalidOperationException("登録するビンがありません。");
-            }
-            DbAccess.RunInTransaction((cn, tran) =>
-            {
-                if (isShinki)
-                {
-                    CheckShinkiBatchNo(cn, tran, shukkaNo, batchNo);
-                }
-                DbAccess.Execute(cn, tran, "DELETE FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO AND BATCH_NO = @BATCH_NO",
-                    DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo));
-                foreach (var gyo in gyoList)
-                {
-                    DbAccess.Execute(cn, tran,
-                        "INSERT INTO T_DOKAJU (SHUKKA_NO, BATCH_NO, BIN_NO, KEIRYO_JIKOKU, NERI_RYO, SETTEI_CHI, KEIRYO_CHI, HYOMENSUI_RITSU) " +
-                        "VALUES (@SHUKKA_NO, @BATCH_NO, @BIN_NO, @KEIRYO_JIKOKU, @NERI_RYO, @SETTEI_CHI, @KEIRYO_CHI, @HYOMENSUI_RITSU)",
-                        DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo), DbAccess.P("@BIN_NO", gyo.BinNo),
-                        DbAccess.P("@KEIRYO_JIKOKU", keiryoJikoku), DbAccess.P("@NERI_RYO", neriRyo), DbAccess.P("@SETTEI_CHI", gyo.SetteiChi),
-                        DbAccess.P("@KEIRYO_CHI", gyo.KeiryoChi), DbAccess.P("@HYOMENSUI_RITSU", gyo.HyomensuiRitsu));
-                }
-            });
-        }
-
-        /// <summary>
-        /// 新規のバッチ番号が、伝票の出荷日にすでに使われていたら例外にする（登録のトランザクションの中で調べる）
-        /// </summary>
-        private static void CheckShinkiBatchNo(Microsoft.Data.Sqlite.SqliteConnection cn, Microsoft.Data.Sqlite.SqliteTransaction tran,
-            string shukkaNo, int batchNo)
-        {
-            string shiyoNo = DbAccess.ToStr(DbAccess.Scalar(cn, tran,
-                "SELECT MIN(D.SHUKKA_NO) FROM T_DOKAJU D JOIN T_JISSEKI J ON J.SHUKKA_NO = D.SHUKKA_NO " +
-                "WHERE D.BATCH_NO = @BATCH_NO AND J.SHUKKA_BI = (SELECT SHUKKA_BI FROM T_JISSEKI WHERE SHUKKA_NO = @SHUKKA_NO)",
-                DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo)));
-            if (shiyoNo != "")
-            {
-                throw new InvalidOperationException(
-                    "バッチ番号 " + batchNo + " は、同じ出荷日の出荷No " + shiyoNo + " で使っています。");
-            }
-        }
-
-        /// <summary>バッチを削除する</summary>
-        internal static void DeleteBatch(string shukkaNo, int batchNo)
-        {
-            DbAccess.Execute("DELETE FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO AND BATCH_NO = @BATCH_NO",
-                DbAccess.P("@SHUKKA_NO", shukkaNo), DbAccess.P("@BATCH_NO", batchNo));
         }
     }
 }

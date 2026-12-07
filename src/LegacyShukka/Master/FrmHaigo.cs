@@ -1,10 +1,13 @@
 using System.Data;
 using LegacyShukka.Common;
+using LegacyShukka.Report;
 
 namespace LegacyShukka.Master
 {
     /// <summary>
-    /// 配合情報
+    /// 配合情報。
+    /// 配合（M_HAIGO）と、その配合の単位量（M_HAIGO_TANNI）を1画面で登録する。
+    /// 単位量は使用中のビンごとに入力し、「配合表単位量に反映」でビンの比率で分けた配合表単位量を出してから登録する
     /// </summary>
     public partial class FrmHaigo : Form
     {
@@ -15,7 +18,7 @@ namespace LegacyShukka.Master
         private const int KETA_CEMENT_SHURUI = 30;
         private const int KETA_BIKO = 200;
 
-        // 容積割増の桁（整数1桁、小数3桁。例: 1.018）
+        // 容積割増の桁（整数1桁、小数3桁。例: 1.015）
         private const int KETA_WARIMASHI_SEISU = 1;
         private const int KETA_WARIMASHI_SHOSU = 3;
 
@@ -23,6 +26,12 @@ namespace LegacyShukka.Master
         private const int KETA_SAIKOTSUZAI_SEISU = 3;
         private const int KETA_SAIKOTSUZAI_SHOSU = 1;
         private const decimal SAIKOTSUZAI_RITSU_MAX = 100m;
+
+        // 単位量の整数部の桁（小数部の桁はビンの KEIRYO_KETA）
+        private const int KETA_TANNI_SEISU = 5;
+
+        // ビンの比率の表示の小数桁
+        private const int KETA_HIRITSU_SHOSU = 1;
 
         /// <summary>新規の配合を入力しているときは true（一覧の配合を表示しているときは false）</summary>
         private bool _isShinki;
@@ -79,7 +88,7 @@ namespace LegacyShukka.Master
         {
             if (e.RowIndex >= 0)
             {
-                ShowSentakuGyo();
+                ShowSentakuGyoSafe();
             }
         }
 
@@ -88,15 +97,36 @@ namespace LegacyShukka.Master
             // キーボードで行を移したときだけ表示する
             if (dgvIchiran.Focused)
             {
-                ShowSentakuGyo();
+                ShowSentakuGyoSafe();
             }
         }
 
         private void btnShinki_Click(object? sender, EventArgs e)
         {
-            ClearInput();
-            dgvIchiran.ClearSelection();
-            txtHaigoNo.Focus();
+            try
+            {
+                ClearInput();
+                dgvIchiran.ClearSelection();
+                txtHaigoNo.Focus();
+            }
+            catch (Exception ex)
+            {
+                GamenUtil.ShowException(this, "単位量の一覧を読み込めませんでした。", ex);
+            }
+        }
+
+        private void btnHanei_Click(object? sender, EventArgs e)
+        {
+            dgvTanni.EndEdit();
+            if (!CheckMeisai())
+            {
+                return;
+            }
+            string? error = HaneiMeisai();
+            if (error != null)
+            {
+                GamenUtil.ShowNyuryokuError(this, error, dgvTanni);
+            }
         }
 
         private void btnToroku_Click(object? sender, EventArgs e)
@@ -107,7 +137,18 @@ namespace LegacyShukka.Master
                 {
                     return;
                 }
+                dgvTanni.EndEdit();
+                if (!CheckMeisai())
+                {
+                    return;
+                }
                 var data = GetInputData();
+                string? riyu = GetTorokuMeisaiRiyu();
+                if (riyu != null)
+                {
+                    GamenUtil.ShowNyuryokuError(this, riyu, btnHanei);
+                    return;
+                }
                 // 新規か更新かは画面の状態で決める（存在チェックだけで決めると、既存の配合を上書きする）
                 string msg = _isShinki
                     ? "配合番号 " + data.HaigoNo + " を追加します。よろしいですか？"
@@ -116,11 +157,7 @@ namespace LegacyShukka.Master
                 {
                     return;
                 }
-                SaveHaigo(data, _isShinki);
-                // 登録した配合を表示している状態（更新）にする
-                _isShinki = false;
-                txtHaigoNo.ReadOnly = true;
-                ShowIchiran(data.HaigoNo);
+                TorokuJikko();
                 GamenUtil.ShowInfo(this, "登録しました。");
             }
             catch (Exception ex)
@@ -166,7 +203,7 @@ namespace LegacyShukka.Master
         }
 
         // ============================================================
-        // 画面の処理
+        // 画面の処理（配合）
         // ============================================================
 
         /// <summary>
@@ -188,7 +225,16 @@ namespace LegacyShukka.Master
         }
 
         /// <summary>
-        /// 入力欄を空にして、新規入力の状態にする
+        /// 一覧を作り直して配合を選び、入力欄と単位量の一覧に表示する
+        /// </summary>
+        internal void SelectHaigo(string haigoNo)
+        {
+            ShowIchiran(haigoNo);
+            ShowSentakuGyo();
+        }
+
+        /// <summary>
+        /// 入力欄を空にして、新規入力の状態にする。容積割増は初期値、単位量の一覧は使用中のビンを空欄で並べる
         /// </summary>
         private void ClearInput()
         {
@@ -200,13 +246,27 @@ namespace LegacyShukka.Master
             txtSlump.Text = "";
             txtSaidaiSunpo.Text = "";
             txtCementShurui.Text = "";
-            txtYosekiWarimashi.Text = "";
+            txtYosekiWarimashi.Text = NyuryokuCheck.FormatSuchi(DbInit.YOSEKI_WARIMASHI_SHOKICHI, KETA_WARIMASHI_SHOSU);
             txtSaikotsuzaiRitsu.Text = "";
             txtBiko.Text = "";
+            ShowMeisai("");
+        }
+
+        /// <summary>一覧で選んだ行を表示する（読めなかったときはメッセージを出す）</summary>
+        private void ShowSentakuGyoSafe()
+        {
+            try
+            {
+                ShowSentakuGyo();
+            }
+            catch (Exception ex)
+            {
+                GamenUtil.ShowException(this, "単位量の一覧を読み込めませんでした。", ex);
+            }
         }
 
         /// <summary>
-        /// 一覧で選んだ行を入力欄に表示する
+        /// 一覧で選んだ行を入力欄と単位量の一覧に表示する
         /// </summary>
         private void ShowSentakuGyo()
         {
@@ -225,6 +285,7 @@ namespace LegacyShukka.Master
             txtYosekiWarimashi.Text = NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(drv["YOSEKI_WARIMASHI"]), KETA_WARIMASHI_SHOSU);
             txtSaikotsuzaiRitsu.Text = NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(drv["SAIKOTSUZAI_RITSU"]), KETA_SAIKOTSUZAI_SHOSU);
             txtBiko.Text = DbAccess.ToStr(drv["BIKO"]);
+            ShowMeisai(txtHaigoNo.Text);
         }
 
         /// <summary>
@@ -324,12 +385,32 @@ namespace LegacyShukka.Master
         }
 
         /// <summary>
+        /// 単位量の一覧で登録できない理由を返す（登録できるときは null）。
+        /// 反映し直した結果と一覧が違う、または出荷実績がある配合で配合表単位量を消すときは止める（一覧の行のチェックは済んでいること）
+        /// </summary>
+        internal string? GetTorokuMeisaiRiyu()
+        {
+            List<TanniGyo> meisai = GetMeisaiData();
+            return GetHaneiMachigaiRiyu(meisai) ?? GetTorokuFukaRiyu(txtHaigoNo.Text.Trim(), meisai);
+        }
+
+        /// <summary>
+        /// 入力欄と単位量の一覧を登録して、登録した配合を表示している状態（更新）にする（チェックと確認は済んでいること）
+        /// </summary>
+        internal void TorokuJikko()
+        {
+            var data = GetInputData();
+            // 新規か更新かは画面の状態で決める（存在チェックだけで決めると、既存の配合を上書きする）
+            SaveHaigo(data, _isShinki, GetMeisaiData());
+            SelectHaigo(data.HaigoNo);
+        }
+
+        /// <summary>
         /// 削除の確認メッセージ。配合表単位量もいっしょに消えることを知らせる
         /// </summary>
         private static string GetSakujoKakuninMsg(string haigoNo)
         {
-            long tanni = DbHojo.Count("SELECT COUNT(*) FROM M_HAIGO_TANNI WHERE HAIGO_NO = @HAIGO_NO",
-                DbAccess.P("@HAIGO_NO", haigoNo));
+            long tanni = GetTanniKensu(haigoNo);
             string msg = "配合番号 " + haigoNo + " を削除します。";
             if (tanni > 0)
             {
@@ -339,89 +420,134 @@ namespace LegacyShukka.Master
         }
 
         // ============================================================
-        // DB の処理（テストから呼ぶので internal static にしている）
+        // 画面の処理（単位量の一覧）
         // ============================================================
 
-        /// <summary>一覧のデータ（配合番号順）</summary>
-        internal static DataTable GetIchiran()
-        {
-            return DbAccess.Query(
-                "SELECT HAIGO_NO, YOBIKATA, YOBI_KYODO, SLUMP, SAIDAI_SUNPO, CEMENT_SHURUI, YOSEKI_WARIMASHI, BIKO, SAIKOTSUZAI_RITSU " +
-                "FROM M_HAIGO ORDER BY HAIGO_NO");
-        }
-
-        /// <summary>配合番号が登録済みか</summary>
-        internal static bool IsSonzai(string haigoNo)
-        {
-            return DbHojo.Exists("SELECT COUNT(*) FROM M_HAIGO WHERE HAIGO_NO = @HAIGO_NO", DbAccess.P("@HAIGO_NO", haigoNo));
-        }
-
         /// <summary>
-        /// 登録する（トランザクション）。
-        /// isShinki が true（新規）のときは追加し、配合番号がすでにあれば例外にする（既存の配合を置き換えない）。
-        /// false（一覧の配合を直す）のときは、配合番号があれば更新、なければ追加
+        /// 配合の単位量を一覧に表示する（使用中のビンをビン番号順に並べる。haigoNo が空なら値は空欄）。
+        /// 配合表の列（粗骨材① など）は、未使用のビンも含めた材料区分の中のビン番号の順番で決める（帳票の列と同じ）
         /// </summary>
-        internal static void SaveHaigo(HaigoData data, bool isShinki)
+        private void ShowMeisai(string haigoNo)
         {
-            DbAccess.RunInTransaction((cn, tran) =>
+            dgvTanni.Rows.Clear();
+            IReadOnlyDictionary<int, string> retsuMei = TanniryoCalc.GetBinRetsuMei(TanniryoCalc.YomikomiBin());
+            foreach (DataRow row in GetMeisai(haigoNo).Rows)
             {
-                bool isSonzai = DbHojo.Exists(cn, tran, "SELECT COUNT(*) FROM M_HAIGO WHERE HAIGO_NO = @HAIGO_NO",
-                    DbAccess.P("@HAIGO_NO", data.HaigoNo));
-                if (isShinki && isSonzai)
-                {
-                    throw new InvalidOperationException("配合番号 " + data.HaigoNo + " はすでに登録されています。");
-                }
-                string sql = isSonzai
-                    ? "UPDATE M_HAIGO SET YOBIKATA = @YOBIKATA, YOBI_KYODO = @YOBI_KYODO, SLUMP = @SLUMP, " +
-                      "SAIDAI_SUNPO = @SAIDAI_SUNPO, CEMENT_SHURUI = @CEMENT_SHURUI, YOSEKI_WARIMASHI = @YOSEKI_WARIMASHI, " +
-                      "BIKO = @BIKO, SAIKOTSUZAI_RITSU = @SAIKOTSUZAI_RITSU WHERE HAIGO_NO = @HAIGO_NO"
-                    : "INSERT INTO M_HAIGO (HAIGO_NO, YOBIKATA, YOBI_KYODO, SLUMP, SAIDAI_SUNPO, CEMENT_SHURUI, YOSEKI_WARIMASHI, BIKO, SAIKOTSUZAI_RITSU) " +
-                      "VALUES (@HAIGO_NO, @YOBIKATA, @YOBI_KYODO, @SLUMP, @SAIDAI_SUNPO, @CEMENT_SHURUI, @YOSEKI_WARIMASHI, @BIKO, @SAIKOTSUZAI_RITSU)";
-                DbAccess.Execute(cn, tran, sql,
-                    DbAccess.P("@HAIGO_NO", data.HaigoNo),
-                    DbAccess.P("@YOBIKATA", data.Yobikata),
-                    DbAccess.P("@YOBI_KYODO", data.YobiKyodo),
-                    DbAccess.P("@SLUMP", data.Slump),
-                    DbAccess.P("@SAIDAI_SUNPO", data.SaidaiSunpo),
-                    DbAccess.P("@CEMENT_SHURUI", data.CementShurui),
-                    DbAccess.P("@YOSEKI_WARIMASHI", data.YosekiWarimashi),
-                    DbAccess.P("@BIKO", data.Biko),
-                    DbAccess.P("@SAIKOTSUZAI_RITSU", data.SaikotsuzaiRitsu));
-            });
-        }
-
-        /// <summary>
-        /// 削除できない理由を返す。削除できるときは null。
-        /// 出荷予定・出荷実績で使われている配合は削除できない
-        /// </summary>
-        internal static string? GetSakujoFukaRiyu(string haigoNo)
-        {
-            long jisseki = DbHojo.Count("SELECT COUNT(*) FROM T_JISSEKI WHERE HAIGO_NO = @HAIGO_NO",
-                DbAccess.P("@HAIGO_NO", haigoNo));
-            if (jisseki > 0)
-            {
-                return "この配合は出荷実績（" + jisseki + " 件）で使われているため、削除できません。";
+                AddGyo(row, retsuMei.GetValueOrDefault(DbAccess.ToInt(row["BIN_NO"]) ?? 0, ""));
             }
-            long yotei = DbHojo.Count("SELECT COUNT(*) FROM T_YOTEI WHERE HAIGO_NO = @HAIGO_NO",
-                DbAccess.P("@HAIGO_NO", haigoNo));
-            if (yotei > 0)
+        }
+
+        /// <summary>
+        /// 一覧に1行（1ビン）を足す。単位量はビンの KEIRYO_KETA の桁で表示する
+        /// （保存値の小数桁の方が多いときはその桁。ビンの桁を減らしても値を丸めない）
+        /// </summary>
+        private void AddGyo(DataRow row, string haigoRetsuMei)
+        {
+            int keta = DbAccess.ToInt(row["KEIRYO_KETA"]) ?? 0;
+            int idx = dgvTanni.Rows.Add(
+                DbAccess.ToStr(row["BIN_NO"]),
+                DbAccess.ToStr(row["BIN_KIGO"]),
+                DbAccess.ToStr(row["ZAIRYO_MEI"]),
+                NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(row["HIRITSU"]), KETA_HIRITSU_SHOSU),
+                "",
+                haigoRetsuMei,
+                "",
+                DbAccess.ToInt(row["ZAIRYO_KBN"]) ?? 0,
+                keta);
+            var cells = dgvTanni.Rows[idx].Cells;
+            cells[colKongoHiritsu.Name].Value = DbAccess.ToDecimal(row["KONGO_HIRITSU"]);
+            GamenUtil.SetSuchiCell(cells[colHaigoRyo.Name], DbAccess.ToDecimal(row["HAIGO_RYO"]), keta);
+            GamenUtil.SetSuchiCell(cells[colTanniRyo.Name], DbAccess.ToDecimal(row["TANNI_RYO"]), keta);
+        }
+
+        /// <summary>
+        /// 一覧の入力チェック。エラーならメッセージを出してそのセルにフォーカスを移し、false を返す
+        /// </summary>
+        private bool CheckMeisai()
+        {
+            for (int i = 0; i < dgvTanni.Rows.Count; i++)
             {
-                return "この配合は出荷予定（" + yotei + " 件）で使われているため、削除できません。";
+                string? msg = GetGyoError(i, out string colName);
+                if (msg != null)
+                {
+                    GamenUtil.ShowNyuryokuError(this, msg, null);
+                    GamenUtil.FocusCell(dgvTanni, i, colName);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 1行分の入力チェック。エラーならメッセージを返し、colName にフォーカスを移す列を入れる（問題なければ null）
+        /// </summary>
+        internal string? GetGyoError(int rowIndex, out string colName)
+        {
+            var row = dgvTanni.Rows[rowIndex];
+            string zairyo = DbAccess.ToStr(row.Cells[colZairyoMei.Name].Value);
+            int keta = Convert.ToInt32(row.Cells[colKeiryoKeta.Name].Value);
+            var cell = row.Cells[colHaigoRyo.Name];
+            string tanni = DbAccess.ToStr(cell.Value).Trim();
+
+            colName = colHaigoRyo.Name;
+            // 変更していない登録済みの値は、表示した桁まで許す
+            int kyoyoKeta = GamenUtil.GetKyoyoShosuKeta(cell, tanni, keta);
+            if (tanni != "" && !NyuryokuCheck.IsSuchi(tanni, KETA_TANNI_SEISU, kyoyoKeta))
+            {
+                return zairyo + "の単位量は" + GamenUtil.SuchiKetaSetsumei(KETA_TANNI_SEISU, keta) + "で入力してください。";
             }
             return null;
         }
 
         /// <summary>
-        /// 削除する。配合表単位量もいっしょに削除する（トランザクション）。
-        /// 削除できるかは GetSakujoFukaRiyu で先に調べること
+        /// 一覧の値を取り出す（チェック済みであること）
         /// </summary>
-        internal static void DeleteHaigo(string haigoNo)
+        internal List<TanniGyo> GetMeisaiData()
         {
-            DbAccess.RunInTransaction((cn, tran) =>
+            var list = new List<TanniGyo>();
+            foreach (DataGridViewRow row in dgvTanni.Rows)
             {
-                DbAccess.Execute(cn, tran, "DELETE FROM M_HAIGO_TANNI WHERE HAIGO_NO = @HAIGO_NO", DbAccess.P("@HAIGO_NO", haigoNo));
-                DbAccess.Execute(cn, tran, "DELETE FROM M_HAIGO WHERE HAIGO_NO = @HAIGO_NO", DbAccess.P("@HAIGO_NO", haigoNo));
-            });
+                list.Add(new TanniGyo
+                {
+                    BinNo = Convert.ToInt32(row.Cells[colBinNo.Name].Value),
+                    ZairyoKbn = Convert.ToInt32(row.Cells[colZairyoKbn.Name].Value),
+                    Keta = Convert.ToInt32(row.Cells[colKeiryoKeta.Name].Value),
+                    Hiritsu = NyuryokuCheck.ToDecimalOrNull(DbAccess.ToStr(row.Cells[colHiritsu.Name].Value)),
+                    HaigoRyo = NyuryokuCheck.ToDecimalOrNull(DbAccess.ToStr(row.Cells[colHaigoRyo.Name].Value)),
+                    TanniRyo = NyuryokuCheck.ToDecimalOrNull(DbAccess.ToStr(row.Cells[colTanniRyo.Name].Value)),
+                    KongoHiritsu = row.Cells[colKongoHiritsu.Name].Value as decimal?,
+                });
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 「配合表単位量に反映」。入力した単位量をビンの比率で分けて、配合表単位量の列に出す（DB には書かない）。
+        /// エラーならメッセージを返し、一覧は変えない
+        /// </summary>
+        internal string? HaneiMeisai()
+        {
+            for (int i = 0; i < dgvTanni.Rows.Count; i++)
+            {
+                string? msg = GetGyoError(i, out _);
+                if (msg != null)
+                {
+                    return msg;
+                }
+            }
+            List<TanniGyo> meisai = GetMeisaiData();
+            string? error = HaigoHanei.Hanei(ToHaneiNyuryoku(meisai), out var kekka);
+            if (error != null)
+            {
+                return error;
+            }
+            for (int i = 0; i < kekka.Count; i++)
+            {
+                var cells = dgvTanni.Rows[i].Cells;
+                GamenUtil.SetSuchiCell(cells[colTanniRyo.Name], kekka[i].TanniRyo, meisai[i].Keta);
+                cells[colKongoHiritsu.Name].Value = kekka[i].KongoHiritsu;
+            }
+            return null;
         }
     }
 }

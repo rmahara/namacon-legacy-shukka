@@ -65,15 +65,9 @@ public sealed class NonyushoData
     private const int YOBIKATA_GO_SU_CEMENT_ARI = 3;
 
     /// <summary>
-    /// 配合表に出す列（単位量計量印字記録の列の位置。計の列は除く）と、ビンがないときの見出し
+    /// 配合表に出す列（単位量計量印字記録の列の位置。計の列は除く）
     /// </summary>
-    private static readonly (int Retsu, string Midashi)[] HAIGO_RETSU =
-    {
-        (0, "セメント"), (1, "混和材①"), (2, "混和材②"), (3, "水"),
-        (4, "細骨材①"), (5, "細骨材②"), (6, "細骨材③"),
-        (8, "粗骨材①"), (9, "粗骨材②"), (10, "粗骨材③"),
-        (12, "混和剤①"), (13, "混和剤②"), (14, "混和剤③"),
-    };
+    private static readonly int[] HAIGO_RETSU = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14 };
 
     private static readonly char[] KUGIRI = { ' ', '　', '\t' };
 
@@ -299,18 +293,20 @@ public sealed class NonyushoData
         return keikaku;
     }
 
-    /// <summary>配合表の13列（見出しは M_BIN の材料名。ビンのない列は既定の名前）</summary>
+    /// <summary>
+    /// 配合表の13列。見出しは配合表の列の名前（TanniryoCalc.GetRetsuMei。例: 粗骨材①）で、
+    /// 材料区分と区分の中のビン番号の順番で決まる（ビンの材料名は使わない。ビンのない列も同じ名前）
+    /// </summary>
     private static IReadOnlyList<NonyushoHaigoRetsu> MakeHaigoRetsu(IReadOnlyList<BinJoho> bins, decimal?[] keikaku)
     {
         IReadOnlyDictionary<int, int> binRetsu = TanniryoCalc.GetBinRetsu(bins);
         var binByRetsu = binRetsu.ToDictionary(kv => kv.Value, kv => bins.First(b => b.BinNo == kv.Key));
         return HAIGO_RETSU
-            .Select(r =>
+            .Select(retsu =>
             {
-                BinJoho? bin = binByRetsu.GetValueOrDefault(r.Retsu);
-                string midashi = bin == null || bin.ZairyoMei == "" ? r.Midashi : bin.ZairyoMei;
-                string atai = bin == null ? "" : Moji(keikaku[r.Retsu], bin.KeiryoKeta);
-                return new NonyushoHaigoRetsu(midashi, atai);
+                BinJoho? bin = binByRetsu.GetValueOrDefault(retsu);
+                string atai = bin == null ? "" : Moji(keikaku[retsu], bin.KeiryoKeta);
+                return new NonyushoHaigoRetsu(TanniryoCalc.GetRetsuMei(retsu), atai);
             })
             .ToList();
     }

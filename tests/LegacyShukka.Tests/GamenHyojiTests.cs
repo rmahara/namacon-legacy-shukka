@@ -16,13 +16,13 @@ public sealed class GamenHyojiTests : GamenTestBase
     [Fact]
     public void 契約マスタの一覧()
     {
-        Assert.Equal(3, IchiranGyoSu<FrmKeiyaku>(frm => frm.ShokiHyoji(), "dgvIchiran"));
+        Assert.Equal(6, IchiranGyoSu<FrmKeiyaku>(frm => frm.ShokiHyoji(), "dgvIchiran"));
     }
 
     [Fact]
     public void 配合情報の一覧()
     {
-        Assert.Equal(3, IchiranGyoSu<FrmHaigo>(frm => frm.ShokiHyoji(), "dgvIchiran"));
+        Assert.Equal(5, IchiranGyoSu<FrmHaigo>(frm => frm.ShokiHyoji(), "dgvIchiran"));
     }
 
     [Fact]
@@ -34,14 +34,14 @@ public sealed class GamenHyojiTests : GamenTestBase
     [Fact]
     public void 出荷予定の一覧()
     {
-        Assert.Equal(4, IchiranGyoSu<FrmYotei>(frm => frm.ShokiHyoji(), "dgvIchiran"));
+        Assert.Equal(15, IchiranGyoSu<FrmYotei>(frm => frm.ShokiHyoji(), "dgvIchiran"));
     }
 
     [Fact]
     public void 出荷実績の一覧()
     {
-        // 開いたときは実績がある最新の日（2026-12-02）の伝票だけ
-        Assert.Equal(2, IchiranGyoSu<FrmJisseki>(frm => frm.ShokiHyoji(), "dgvIchiran"));
+        // 開いたときは実績がある最新の日（2026-12-07）の伝票だけ
+        Assert.Equal(7, IchiranGyoSu<FrmJisseki>(frm => frm.ShokiHyoji(), "dgvIchiran"));
     }
 
     [Fact]
@@ -67,12 +67,12 @@ public sealed class GamenHyojiTests : GamenTestBase
             shukkaBi = StaHelper.GetControl<TextBox>(frm, "txtShukkaBi").Text;
         });
 
-        Assert.Equal(new DateTime(2026, 12, 2), hi);
-        Assert.Equal(new[] { "902-01", "903-01" }, no);
+        Assert.Equal(new DateTime(2026, 12, 7), hi);
+        Assert.Equal(new[] { "913-01", "914-01", "913-02", "914-02", "915-01", "914-03", "915-02" }, no);
         Assert.Equal(0, sentakuSu);
         Assert.Equal("", shukkaNo);
         Assert.False(isReadOnly);
-        Assert.Equal("2026-12-02", shukkaBi);
+        Assert.Equal("2026-12-07", shukkaBi);
     }
 
     [Fact]
@@ -92,9 +92,9 @@ public sealed class GamenHyojiTests : GamenTestBase
             sekosha = IchiranRetsu(dgv, "colSekoshaMei");
         });
 
-        Assert.Equal(new[] { "901-02", "901-03" }, no);
-        Assert.Equal(new[] { "08:20", "08:42" }, jikoku);
-        Assert.Equal(new[] { "架空開発株式会社", "架空開発株式会社" }, sekosha);
+        Assert.Equal(new[] { "901-02", "901-03", "905-01", "905-02", "906-01", "905-03", "906-02" }, no);
+        Assert.Equal(new[] { "08:20", "08:42", "09:00", "09:30", "09:45", "10:00", "10:15" }, jikoku);
+        Assert.Equal(new[] { "架空開発株式会社", "架空開発株式会社", "架空建設株式会社", "架空建設株式会社", "見本ハウス株式会社", "架空建設株式会社", "見本ハウス株式会社" }, sekosha);
     }
 
     [Fact]
@@ -110,6 +110,7 @@ public sealed class GamenHyojiTests : GamenTestBase
         {
             using var frm = new FrmJisseki();
             frm.ShokiHyoji();
+            frm.ShowShukkaBi(new DateTime(2026, 12, 2));
             frm.SelectShukka("903-01");
             var txt = StaHelper.GetControl<TextBox>(frm, "txtShukkaNo");
             shukkaNo = txt.Text;
@@ -125,7 +126,8 @@ public sealed class GamenHyojiTests : GamenTestBase
         Assert.Equal("208", shaBan);
         Assert.Equal("10:05", jikoku);
         Assert.Equal("K003", keiyaku);
-        Assert.Equal(1, sentaku);
+        // 12/02 の伝票（907-01、907-02、902-01、907-03、902-02、903-01、903-02）の6番目
+        Assert.Equal(5, sentaku);
     }
 
     [Fact]
@@ -170,11 +172,11 @@ public sealed class GamenHyojiTests : GamenTestBase
             using var frm = new FrmJisseki();
             frm.ShokiHyoji();
             kaishi = frm.IsShinki;
-            frm.SelectShukka("903-01");
+            frm.SelectShukka("914-01");
             sentaku = frm.IsShinki;
             frm.ShowShinki();
             shinki = frm.IsShinki;
-            frm.SelectShukka("903-01");
+            frm.SelectShukka("914-01");
             frm.ShowShukkaBi(new DateTime(2026, 12, 1));
             hizukeHenko = frm.IsShinki;
         });
@@ -187,26 +189,16 @@ public sealed class GamenHyojiTests : GamenTestBase
     }
 
     [Fact]
-    public void 配合表単位量は配合を選ぶと使用中のビンが並ぶ()
-    {
-        int gyoSu = IchiranGyoSu<FrmHaigoTanni>(frm =>
-        {
-            frm.ShokiHyoji();
-            frm.ShowTanni("A04163");
-        }, "dgvTanni");
-
-        Assert.Equal(13, gyoSu);
-    }
-
-    [Fact]
     public void 動荷重は開くと最新の出荷日に製造したバッチが計量時刻順に並び最初のバッチが出る()
     {
         DateTime hi = default;
+        string[] ruikei = Array.Empty<string>();
         string[] batch = Array.Empty<string>();
         string[] shukka = Array.Empty<string>();
         string[] jikoku = Array.Empty<string>();
         int meisaiSu = -1;
         string batchNo = "";
+        string ruikeiBatchNo = "";
         string shukkaNo = "";
         bool isShukkaSentaku = true;
         string keiryoJikoku = "";
@@ -217,11 +209,13 @@ public sealed class GamenHyojiTests : GamenTestBase
             frm.ShokiHyoji();
             hi = StaHelper.GetControl<DateTimePicker>(frm, "dtpShukkaBi").Value.Date;
             var dgv = StaHelper.GetControl<DataGridView>(frm, "dgvBatch");
+            ruikei = IchiranRetsu(dgv, "colBatchRuikeiBatchNo");
             batch = IchiranRetsu(dgv, "colBatchBatchNo");
             shukka = IchiranRetsu(dgv, "colBatchShukkaNo");
             jikoku = IchiranRetsu(dgv, "colBatchKeiryoJikoku");
             meisaiSu = StaHelper.GetControl<DataGridView>(frm, "dgvMeisai").Rows.Count;
             batchNo = StaHelper.GetControl<TextBox>(frm, "txtBatchNo").Text;
+            ruikeiBatchNo = StaHelper.GetControl<TextBox>(frm, "txtRuikeiBatchNo").Text;
             var cbo = StaHelper.GetControl<ComboBox>(frm, "cboShukkaNo");
             shukkaNo = DbAccess.ToStr(cbo.SelectedValue);
             isShukkaSentaku = cbo.Enabled;
@@ -229,23 +223,26 @@ public sealed class GamenHyojiTests : GamenTestBase
             neriRyo = StaHelper.GetControl<TextBox>(frm, "txtNeriRyo").Text;
         });
 
-        Assert.Equal(new DateTime(2026, 12, 2), hi);
-        Assert.Equal(new[] { "1", "2", "3" }, batch);
-        Assert.Equal(new[] { "902-01", "902-01", "903-01" }, shukka);
-        Assert.Equal(new[] { "09:01", "09:05", "09:58" }, jikoku);
+        Assert.Equal(new DateTime(2026, 12, 7), hi);
+        // 当日累計バッチ数は伝票をまたいで 1〜13、バッチ数は伝票ごとに 1 から
+        Assert.Equal(Enumerable.Range(1, 13).Select(n => n.ToString()).ToArray(), ruikei);
+        Assert.Equal(new[] { "1", "2", "1", "2", "1", "2", "1", "2", "1", "2", "1", "1", "2" }, batch);
+        Assert.Equal(new[] { "913-01", "913-01", "914-01", "914-01", "913-02", "913-02" }, shukka.Take(6).ToArray());
+        Assert.Equal(new[] { "08:21", "08:25", "08:51", "08:55" }, jikoku.Take(4).ToArray());
         Assert.Equal(13, meisaiSu);
         Assert.Equal("1", batchNo);
-        Assert.Equal("902-01", shukkaNo);
+        Assert.Equal("1", ruikeiBatchNo);
+        Assert.Equal("913-01", shukkaNo);
         // 登録済みのバッチの伝票は変えられない（新規のときだけ選ぶ）
         Assert.False(isShukkaSentaku);
-        Assert.Equal("09:01", keiryoJikoku);
+        Assert.Equal("08:21", keiryoJikoku);
         Assert.Equal("1.50", neriRyo);
     }
 
     [Fact]
     public void 動荷重は出荷日を変えるとその日のバッチを出し直す()
     {
-        string[] batch = Array.Empty<string>();
+        string[] ruikei = Array.Empty<string>();
         string batchNo = "";
         string shukkaNo = "";
         StaHelper.Run(() =>
@@ -253,12 +250,12 @@ public sealed class GamenHyojiTests : GamenTestBase
             using var frm = new FrmDokaju();
             frm.ShokiHyoji();
             StaHelper.GetControl<DateTimePicker>(frm, "dtpShukkaBi").Value = new DateTime(2026, 12, 1);
-            batch = IchiranRetsu(StaHelper.GetControl<DataGridView>(frm, "dgvBatch"), "colBatchBatchNo");
+            ruikei = IchiranRetsu(StaHelper.GetControl<DataGridView>(frm, "dgvBatch"), "colBatchRuikeiBatchNo");
             batchNo = StaHelper.GetControl<TextBox>(frm, "txtBatchNo").Text;
             shukkaNo = DbAccess.ToStr(StaHelper.GetControl<ComboBox>(frm, "cboShukkaNo").SelectedValue);
         });
 
-        Assert.Equal(new[] { "1", "2", "3", "4" }, batch);
+        Assert.Equal(Enumerable.Range(1, 13).Select(n => n.ToString()).ToArray(), ruikei);
         Assert.Equal("1", batchNo);
         Assert.Equal("901-02", shukkaNo);
     }
@@ -268,43 +265,55 @@ public sealed class GamenHyojiTests : GamenTestBase
     {
         string batchNo = "";
         bool isReadOnly = false;
+        string ruikeiBatchNo = "";
+        bool isRuikeiReadOnly = true;
         string shukkaNo = "";
         string keiryoJikoku = "";
         string cement = "";
         string sai1 = "";
+        string kigo = "";
         int sentaku = -1;
         StaHelper.Run(() =>
         {
             using var frm = new FrmDokaju();
             frm.ShokiHyoji();
             frm.ShowShukkaBi(new DateTime(2026, 12, 1));
-            frm.SelectBatch("901-03", 3);
+            frm.SelectBatch("901-03", 1);
             var txt = StaHelper.GetControl<TextBox>(frm, "txtBatchNo");
             batchNo = txt.Text;
             isReadOnly = txt.ReadOnly;
+            var txtRuikei = StaHelper.GetControl<TextBox>(frm, "txtRuikeiBatchNo");
+            ruikeiBatchNo = txtRuikei.Text;
+            isRuikeiReadOnly = txtRuikei.ReadOnly;
             shukkaNo = DbAccess.ToStr(StaHelper.GetControl<ComboBox>(frm, "cboShukkaNo").SelectedValue);
             keiryoJikoku = StaHelper.GetControl<TextBox>(frm, "txtKeiryoJikoku").Text;
             var dgv = StaHelper.GetControl<DataGridView>(frm, "dgvMeisai");
             cement = DbAccess.ToStr(dgv.Rows[GyoIndex(dgv, "8")].Cells["colKeiryoChi"].Value);
             sai1 = DbAccess.ToStr(dgv.Rows[GyoIndex(dgv, "4")].Cells["colHyomensuiRitsu"].Value);
+            kigo = DbAccess.ToStr(dgv.Rows[GyoIndex(dgv, "4")].Cells["colBinKigo"].Value);
             sentaku = StaHelper.GetControl<DataGridView>(frm, "dgvBatch").SelectedRows[0].Index;
         });
 
-        Assert.Equal("3", batchNo);
+        // 901-03 のバッチ数 1 は当日累計バッチ数 3。バッチ数は変えられず、当日累計バッチ数は直せる
+        Assert.Equal("1", batchNo);
         Assert.True(isReadOnly);
+        Assert.Equal("3", ruikeiBatchNo);
+        Assert.False(isRuikeiReadOnly);
         Assert.Equal("901-03", shukkaNo);
         Assert.Equal("08:33", keiryoJikoku);
-        // 901-03 バッチ 3 のセメントの計量値 614、細骨材①の表面水率 2.5
-        Assert.Equal("614", cement);
+        // 901-03 バッチ 1 のセメントの計量値 612、細骨材①（ビン記号 S1）の表面水率 2.5
+        Assert.Equal("612", cement);
         Assert.Equal("2.5", sai1);
+        Assert.Equal("S1", kigo);
         Assert.Equal(2, sentaku);
     }
 
     [Fact]
-    public void 動荷重の新規バッチはその日の最大の次の番号で伝票を選べて空欄が並ぶ()
+    public void 動荷重の新規バッチは当日累計がその日の最大の次でバッチ数が伝票の最大の次になり空欄が並ぶ()
     {
         string batchNo = "";
         bool isReadOnly = true;
+        string ruikeiBatchNo = "";
         bool isShukkaSentaku = false;
         string shukkaNo = "";
         int shukkaSu = -1;
@@ -317,11 +326,12 @@ public sealed class GamenHyojiTests : GamenTestBase
             using var frm = new FrmDokaju();
             frm.ShokiHyoji();
             frm.ShowShukkaBi(new DateTime(2026, 12, 1));
-            frm.SelectBatch("901-03", 4);
+            frm.SelectBatch("901-03", 2);
             frm.ShowShinkiBatch();
             var txt = StaHelper.GetControl<TextBox>(frm, "txtBatchNo");
             batchNo = txt.Text;
             isReadOnly = txt.ReadOnly;
+            ruikeiBatchNo = StaHelper.GetControl<TextBox>(frm, "txtRuikeiBatchNo").Text;
             var cbo = StaHelper.GetControl<ComboBox>(frm, "cboShukkaNo");
             isShukkaSentaku = cbo.Enabled;
             shukkaNo = DbAccess.ToStr(cbo.SelectedValue);
@@ -332,17 +342,42 @@ public sealed class GamenHyojiTests : GamenTestBase
             sentakuSu = StaHelper.GetControl<DataGridView>(frm, "dgvBatch").SelectedRows.Count;
         });
 
-        // 2026-12-01 は 901-02 が 1、2、901-03 が 3、4 を使っている
-        Assert.Equal("5", batchNo);
+        // 2026-12-01 の当日累計バッチ数は 1〜13 を使っている。901-03 のバッチ数は 1、2
+        Assert.Equal("3", batchNo);
         Assert.False(isReadOnly);
+        Assert.Equal("14", ruikeiBatchNo);
         Assert.True(isShukkaSentaku);
         // 選んでいたバッチの伝票を初めから選んでおく。選べるのはその日の伝票
         Assert.Equal("901-03", shukkaNo);
-        Assert.Equal(2, shukkaSu);
+        Assert.Equal(7, shukkaSu);
         Assert.Equal("", keiryoJikoku);
         Assert.Equal("", neriRyo);
         Assert.Equal("", settei);
         Assert.Equal(0, sentakuSu);
+    }
+
+    [Fact]
+    public void 動荷重の新規で伝票を選び直すとバッチ数をその伝票の次の番号にする()
+    {
+        string batchNo = "";
+        string ruikeiBatchNo = "";
+        StaHelper.Run(() =>
+        {
+            using var frm = new FrmDokaju();
+            frm.ShokiHyoji();
+            frm.ShowShukkaBi(new DateTime(2026, 12, 1));
+            frm.SelectBatch("901-03", 2);
+            frm.ShowShinkiBatch();
+            // 905-03 はバッチ数 1 だけ
+            GamenUtil.SelectCombo(StaHelper.GetControl<ComboBox>(frm, "cboShukkaNo"), "905-03");
+            frm.ChangeShinkiShukka();
+            batchNo = StaHelper.GetControl<TextBox>(frm, "txtBatchNo").Text;
+            ruikeiBatchNo = StaHelper.GetControl<TextBox>(frm, "txtRuikeiBatchNo").Text;
+        });
+
+        Assert.Equal("2", batchNo);
+        // 当日累計バッチ数は伝票によらず、その日の次の番号のまま
+        Assert.Equal("14", ruikeiBatchNo);
     }
 
     [Fact]
@@ -361,8 +396,8 @@ public sealed class GamenHyojiTests : GamenTestBase
             using var frm = new FrmDokaju();
             frm.ShokiHyoji();
             frm.ShowShukkaBi(new DateTime(2026, 12, 1));
-            frm.SelectBatch("901-03", 4);
-            // 新規のバッチ（番号 5、伝票 901-03）を入力している途中
+            frm.SelectBatch("901-03", 2);
+            // 新規のバッチ（バッチ数 3、伝票 901-03）を入力している途中
             frm.ShowShinkiBatch();
             var meisai = StaHelper.GetControl<DataGridView>(frm, "dgvMeisai");
             meisai.Rows[0].Cells["colSetteiChi"].Value = "123";
@@ -383,7 +418,7 @@ public sealed class GamenHyojiTests : GamenTestBase
         Assert.NotNull(error);
         // 画面は新規の入力の状態のまま（登録すると選んだバッチを入力途中の値で置き換える、という食い違いを作らない）
         Assert.True(isShinki);
-        Assert.Equal("5", batchNo);
+        Assert.Equal("3", batchNo);
         Assert.False(isReadOnly);
         Assert.True(isShukkaSentaku);
         Assert.Equal("901-03", shukkaNo);
@@ -396,23 +431,27 @@ public sealed class GamenHyojiTests : GamenTestBase
     {
         FrmJisseki.SaveJisseki(new FrmJisseki.JissekiData
         {
-            ShukkaNo = "904-01", ShukkaBi = "2026-12-04", YoteiNo = 4, KeiyakuCd = "K001", HaigoNo = "A04163",
+            ShukkaNo = "904-04", ShukkaBi = "2026-12-08", YoteiNo = 4, KeiyakuCd = "K001", HaigoNo = "A04163",
             ShaBan = "777", SeizoRyo = 3.75m, RuikeiDaisu = 1, HatsuJikoku = "08:10",
         }, true);
         int batchSu = -1;
         string batchNo = "";
+        string ruikeiBatchNo = "";
         StaHelper.Run(() =>
         {
             using var frm = new FrmDokaju();
             frm.ShokiHyoji();
-            frm.ShowShukkaBi(new DateTime(2026, 12, 4));
+            frm.ShowShukkaBi(new DateTime(2026, 12, 8));
             batchSu = StaHelper.GetControl<DataGridView>(frm, "dgvBatch").Rows.Count;
+            GamenUtil.SelectCombo(StaHelper.GetControl<ComboBox>(frm, "cboShukkaNo"), "904-04");
             frm.ShowShinkiBatch();
             batchNo = StaHelper.GetControl<TextBox>(frm, "txtBatchNo").Text;
+            ruikeiBatchNo = StaHelper.GetControl<TextBox>(frm, "txtRuikeiBatchNo").Text;
         });
 
         Assert.Equal(0, batchSu);
         Assert.Equal("1", batchNo);
+        Assert.Equal("1", ruikeiBatchNo);
     }
 
     [Fact]
@@ -432,8 +471,8 @@ public sealed class GamenHyojiTests : GamenTestBase
             konwazai = Common.DbAccess.ToStr(dgv.Rows[GyoIndex(dgv, "11")].Cells["colSetteiChi"].Value);
         });
 
-        Assert.Equal("615", cement);
-        Assert.Equal("6.150", konwazai);
+        Assert.Equal("613", cement);
+        Assert.Equal("6.131", konwazai);
     }
 
     [Fact]
@@ -463,17 +502,18 @@ public sealed class GamenHyojiTests : GamenTestBase
             batchData = frm.GetBatchData();
         });
 
-        // ビンの桁（0）と保存値の実際の小数桁（6.15 → 2、6.1 → 1）の大きい方で表示する
-        Assert.Equal("6.15", settei);
-        Assert.Equal("6.1", keiryo);
+        // ビンの桁（0）と保存値の実際の小数桁（6.131 → 3、6.081 → 3）の大きい方で表示する
+        Assert.Equal("6.131", settei);
+        Assert.Equal("6.081", keiryo);
         // 小数のない値はビンの桁（0）のまま
-        Assert.Equal("615", cement);
+        Assert.Equal("613", cement);
         Assert.Null(error);
-        Assert.Equal(6.150m, hozon);
+        Assert.Equal(6.131m, hozon);
         // バッチ単位の値（計量時刻・練量）も表示したまま登録すれば変わらない
         Assert.NotNull(batchData);
         Assert.Equal("901-02", batchData!.ShukkaNo);
         Assert.Equal(1, batchData.BatchNo);
+        Assert.Equal(1, batchData.RuikeiBatchNo);
         Assert.Equal("08:12", batchData.KeiryoJikoku);
         Assert.Equal(2.00m, batchData.NeriRyo);
     }
@@ -491,51 +531,8 @@ public sealed class GamenHyojiTests : GamenTestBase
             frm.SelectBatch("901-02", 1);
             var dgv = StaHelper.GetControl<DataGridView>(frm, "dgvMeisai");
             int idx = GyoIndex(dgv, "11");
-            dgv.Rows[idx].Cells["colSetteiChi"].Value = "6.16";
+            dgv.Rows[idx].Cells["colSetteiChi"].Value = "6.132";
             error = frm.GetGyoError(idx, out _, out _);
-        });
-
-        Assert.NotNull(error);
-    }
-
-    [Fact]
-    public void 配合表単位量はビンの桁を減らしても保存値の桁で表示し何も変えずに登録しても値が変わらない()
-    {
-        DbAccess.Execute("UPDATE M_BIN SET KEIRYO_KETA = 0 WHERE BIN_NO = 11");
-        string tanni = "";
-        string? error = "未実行";
-        decimal? hozon = null;
-        StaHelper.Run(() =>
-        {
-            using var frm = new FrmHaigoTanni();
-            frm.ShokiHyoji();
-            frm.ShowTanni("A04163");
-            var dgv = StaHelper.GetControl<DataGridView>(frm, "dgvTanni");
-            int idx = GyoIndex(dgv, "11");
-            tanni = DbAccess.ToStr(dgv.Rows[idx].Cells["colTanniRyo"].Value);
-            error = frm.GetGyoError(idx, out _);
-            hozon = frm.GetMeisai().Single(g => g.BinNo == 11).TanniRyo;
-        });
-
-        Assert.Equal("3.02", tanni);
-        Assert.Null(error);
-        Assert.Equal(3.020m, hozon);
-    }
-
-    [Fact]
-    public void 配合表単位量で新しく打った値はビンの桁を超えるとエラー()
-    {
-        DbAccess.Execute("UPDATE M_BIN SET KEIRYO_KETA = 0 WHERE BIN_NO = 11");
-        string? error = null;
-        StaHelper.Run(() =>
-        {
-            using var frm = new FrmHaigoTanni();
-            frm.ShokiHyoji();
-            frm.ShowTanni("A04163");
-            var dgv = StaHelper.GetControl<DataGridView>(frm, "dgvTanni");
-            int idx = GyoIndex(dgv, "11");
-            dgv.Rows[idx].Cells["colTanniRyo"].Value = "3.03";
-            error = frm.GetGyoError(idx, out _);
         });
 
         Assert.NotNull(error);

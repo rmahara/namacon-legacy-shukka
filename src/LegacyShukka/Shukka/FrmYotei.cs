@@ -15,6 +15,10 @@ namespace LegacyShukka.Shukka
         // 備考の桁数
         private const int KETA_BIKO = 200;
 
+        // 契約コード・配合番号の入力欄とコンボボックスの連動
+        private readonly CodeComboRendo _keiyakuRendo;
+        private readonly CodeComboRendo _haigoRendo;
+
         /// <summary>
         /// 出荷予定の1件分の値
         /// </summary>
@@ -36,6 +40,8 @@ namespace LegacyShukka.Shukka
             // 画面のフォント（GamenFont.FONT_SIZE）にして、作業領域に収める
             GamenFont.Tekiyo(this);
             dgvIchiran.AutoGenerateColumns = false;
+            _keiyakuRendo = new CodeComboRendo(txtKeiyakuCd, cboKeiyaku, "契約コード");
+            _haigoRendo = new CodeComboRendo(txtHaigoNo, cboHaigo, "配合番号");
         }
 
         // ============================================================
@@ -80,8 +86,7 @@ namespace LegacyShukka.Shukka
 
         private void btnShinki_Click(object? sender, EventArgs e)
         {
-            ClearInput();
-            dgvIchiran.ClearSelection();
+            ShowShinki();
             txtShukkaBi.Focus();
         }
 
@@ -172,14 +177,32 @@ namespace LegacyShukka.Shukka
         }
 
         /// <summary>
+        /// 一覧の予定番号の行を選んで、入力欄に表示する（一覧にないときは何もしない）
+        /// </summary>
+        internal void SelectYotei(string yoteiNo)
+        {
+            GamenUtil.SelectIchiranRow(dgvIchiran, colYoteiNo.Name, yoteiNo);
+            ShowSentakuGyo();
+        }
+
+        /// <summary>
+        /// 新規入力の状態にする（「新規」を押したとき）
+        /// </summary>
+        internal void ShowShinki()
+        {
+            ClearInput();
+            dgvIchiran.ClearSelection();
+        }
+
+        /// <summary>
         /// 入力欄を空にして、新規入力の状態にする
         /// </summary>
         private void ClearInput()
         {
             txtYoteiNo.Text = "";
             txtShukkaBi.Text = "";
-            cboKeiyaku.SelectedIndex = -1;
-            cboHaigo.SelectedIndex = -1;
+            _keiyakuRendo.Clear();
+            _haigoRendo.Clear();
             txtYoteiSuryo.Text = "";
             txtKaishiJikoku.Text = "";
             txtBiko.Text = "";
@@ -196,8 +219,8 @@ namespace LegacyShukka.Shukka
             }
             txtYoteiNo.Text = DbAccess.ToStr(drv["YOTEI_NO"]);
             txtShukkaBi.Text = DbAccess.ToStr(drv["SHUKKA_BI"]);
-            GamenUtil.SelectCombo(cboKeiyaku, DbAccess.ToStr(drv["KEIYAKU_CD"]));
-            GamenUtil.SelectCombo(cboHaigo, DbAccess.ToStr(drv["HAIGO_NO"]));
+            _keiyakuRendo.SetCode(DbAccess.ToStr(drv["KEIYAKU_CD"]));
+            _haigoRendo.SetCode(DbAccess.ToStr(drv["HAIGO_NO"]));
             txtYoteiSuryo.Text = NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(drv["YOTEI_SURYO"]), KETA_SURYO_SHOSU);
             txtKaishiJikoku.Text = DbAccess.ToStr(drv["KAISHI_JIKOKU"]);
             txtBiko.Text = DbAccess.ToStr(drv["BIKO"]);
@@ -209,8 +232,8 @@ namespace LegacyShukka.Shukka
         private bool InputCheck()
         {
             return GamenUtil.CheckDate(this, txtShukkaBi, "出荷日", true)
-                && GamenUtil.CheckCombo(this, cboKeiyaku, "契約コード")
-                && GamenUtil.CheckCombo(this, cboHaigo, "配合番号")
+                && _keiyakuRendo.Check(this)
+                && _haigoRendo.Check(this)
                 && CheckYoteiSuryo()
                 && GamenUtil.CheckTime(this, txtKaishiJikoku, "開始時刻", true)
                 && GamenUtil.CheckMojiretsu(this, txtBiko, "備考", false, KETA_BIKO);
@@ -239,8 +262,8 @@ namespace LegacyShukka.Shukka
             {
                 YoteiNo = NyuryokuCheck.ToIntOrNull(txtYoteiNo.Text),
                 ShukkaBi = txtShukkaBi.Text.Trim(),
-                KeiyakuCd = DbAccess.ToStr(cboKeiyaku.SelectedValue),
-                HaigoNo = DbAccess.ToStr(cboHaigo.SelectedValue),
+                KeiyakuCd = _keiyakuRendo.Code,
+                HaigoNo = _haigoRendo.Code,
                 YoteiSuryo = NyuryokuCheck.ToDecimal(txtYoteiSuryo.Text),
                 KaishiJikoku = txtKaishiJikoku.Text.Trim(),
                 Biko = txtBiko.Text.Trim(),

@@ -37,7 +37,6 @@ public class GamenLayoutTests
         typeof(FrmMenu),
         typeof(FrmKeiyaku),
         typeof(FrmHaigo),
-        typeof(FrmHaigoTanni),
         typeof(FrmBin),
         typeof(FrmYotei),
         typeof(FrmJisseki),
@@ -51,7 +50,6 @@ public class GamenLayoutTests
     {
         typeof(FrmKeiyaku),
         typeof(FrmHaigo),
-        typeof(FrmHaigoTanni),
         typeof(FrmBin),
         typeof(FrmYotei),
         typeof(FrmJisseki),

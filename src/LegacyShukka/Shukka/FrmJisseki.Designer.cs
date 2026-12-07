@@ -58,8 +58,10 @@ namespace LegacyShukka.Shukka
             cboYoteiNo = new ComboBox();
             lblYoteiSetsumei = new Label();
             lblKeiyaku = new Label();
+            txtKeiyakuCd = new TextBox();
             cboKeiyaku = new ComboBox();
             lblHaigo = new Label();
+            txtHaigoNo = new TextBox();
             cboHaigo = new ComboBox();
             btnShinki = new Button();
             btnToroku = new Button();
@@ -348,15 +350,25 @@ namespace LegacyShukka.Shukka
             lblKeiyaku.TabIndex = 19;
             lblKeiyaku.Text = "契約コード（*）";
             //
+            // txtKeiyakuCd
+            //
+            txtKeiyakuCd.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtKeiyakuCd.ImeMode = ImeMode.Disable;
+            txtKeiyakuCd.Location = new Point(335, 276);
+            txtKeiyakuCd.MaxLength = 10;
+            txtKeiyakuCd.Name = "txtKeiyakuCd";
+            txtKeiyakuCd.Size = new Size(70, 19);
+            txtKeiyakuCd.TabIndex = 20;
+            //
             // cboKeiyaku
             //
             cboKeiyaku.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             cboKeiyaku.DropDownStyle = ComboBoxStyle.DropDownList;
             cboKeiyaku.FormattingEnabled = true;
-            cboKeiyaku.Location = new Point(335, 276);
+            cboKeiyaku.Location = new Point(411, 276);
             cboKeiyaku.Name = "cboKeiyaku";
-            cboKeiyaku.Size = new Size(280, 20);
-            cboKeiyaku.TabIndex = 20;
+            cboKeiyaku.Size = new Size(204, 20);
+            cboKeiyaku.TabIndex = 21;
             //
             // lblHaigo
             //
@@ -365,18 +377,28 @@ namespace LegacyShukka.Shukka
             lblHaigo.Location = new Point(245, 306);
             lblHaigo.Name = "lblHaigo";
             lblHaigo.Size = new Size(77, 12);
-            lblHaigo.TabIndex = 21;
+            lblHaigo.TabIndex = 22;
             lblHaigo.Text = "配合番号（*）";
+            //
+            // txtHaigoNo
+            //
+            txtHaigoNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtHaigoNo.ImeMode = ImeMode.Disable;
+            txtHaigoNo.Location = new Point(335, 303);
+            txtHaigoNo.MaxLength = 10;
+            txtHaigoNo.Name = "txtHaigoNo";
+            txtHaigoNo.Size = new Size(70, 19);
+            txtHaigoNo.TabIndex = 23;
             //
             // cboHaigo
             //
             cboHaigo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             cboHaigo.DropDownStyle = ComboBoxStyle.DropDownList;
             cboHaigo.FormattingEnabled = true;
-            cboHaigo.Location = new Point(335, 303);
+            cboHaigo.Location = new Point(411, 303);
             cboHaigo.Name = "cboHaigo";
-            cboHaigo.Size = new Size(280, 20);
-            cboHaigo.TabIndex = 22;
+            cboHaigo.Size = new Size(204, 20);
+            cboHaigo.TabIndex = 24;
             //
             // btnShinki
             //
@@ -384,7 +406,7 @@ namespace LegacyShukka.Shukka
             btnShinki.Location = new Point(438, 390);
             btnShinki.Name = "btnShinki";
             btnShinki.Size = new Size(80, 28);
-            btnShinki.TabIndex = 23;
+            btnShinki.TabIndex = 25;
             btnShinki.Text = "新規";
             btnShinki.UseVisualStyleBackColor = true;
             btnShinki.Click += btnShinki_Click;
@@ -395,7 +417,7 @@ namespace LegacyShukka.Shukka
             btnToroku.Location = new Point(528, 390);
             btnToroku.Name = "btnToroku";
             btnToroku.Size = new Size(80, 28);
-            btnToroku.TabIndex = 24;
+            btnToroku.TabIndex = 26;
             btnToroku.Text = "登録";
             btnToroku.UseVisualStyleBackColor = true;
             btnToroku.Click += btnToroku_Click;
@@ -406,7 +428,7 @@ namespace LegacyShukka.Shukka
             btnSakujo.Location = new Point(618, 390);
             btnSakujo.Name = "btnSakujo";
             btnSakujo.Size = new Size(80, 28);
-            btnSakujo.TabIndex = 25;
+            btnSakujo.TabIndex = 27;
             btnSakujo.Text = "削除";
             btnSakujo.UseVisualStyleBackColor = true;
             btnSakujo.Click += btnSakujo_Click;
@@ -417,7 +439,7 @@ namespace LegacyShukka.Shukka
             btnTojiru.Location = new Point(708, 390);
             btnTojiru.Name = "btnTojiru";
             btnTojiru.Size = new Size(80, 28);
-            btnTojiru.TabIndex = 26;
+            btnTojiru.TabIndex = 28;
             btnTojiru.Text = "閉じる";
             btnTojiru.UseVisualStyleBackColor = true;
             btnTojiru.Click += btnTojiru_Click;
@@ -428,7 +450,7 @@ namespace LegacyShukka.Shukka
             btnNonyusho.Location = new Point(338, 390);
             btnNonyusho.Name = "btnNonyusho";
             btnNonyusho.Size = new Size(80, 28);
-            btnNonyusho.TabIndex = 27;
+            btnNonyusho.TabIndex = 29;
             btnNonyusho.Text = "納入書";
             btnNonyusho.UseVisualStyleBackColor = true;
             btnNonyusho.Click += btnNonyusho_Click;
@@ -444,8 +466,10 @@ namespace LegacyShukka.Shukka
             Controls.Add(btnToroku);
             Controls.Add(btnShinki);
             Controls.Add(cboHaigo);
+            Controls.Add(txtHaigoNo);
             Controls.Add(lblHaigo);
             Controls.Add(cboKeiyaku);
+            Controls.Add(txtKeiyakuCd);
             Controls.Add(lblKeiyaku);
             Controls.Add(lblYoteiSetsumei);
             Controls.Add(cboYoteiNo);
@@ -508,8 +532,10 @@ namespace LegacyShukka.Shukka
         private ComboBox cboYoteiNo;
         private Label lblYoteiSetsumei;
         private Label lblKeiyaku;
+        private TextBox txtKeiyakuCd;
         private ComboBox cboKeiyaku;
         private Label lblHaigo;
+        private TextBox txtHaigoNo;
         private ComboBox cboHaigo;
         private Button btnShinki;
         private Button btnToroku;

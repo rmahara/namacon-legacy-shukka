@@ -35,11 +35,13 @@ namespace LegacyShukka.Shukka
             DataGridViewCellStyle dataGridViewCellStyle5 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle6 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle7 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle8 = new DataGridViewCellStyle();
             lblShukkaBi = new Label();
             dtpShukkaBi = new DateTimePicker();
             lblBatchIchiran = new Label();
             dgvBatch = new DataGridView();
             colBatchKeiryoJikoku = new DataGridViewTextBoxColumn();
+            colBatchRuikeiBatchNo = new DataGridViewTextBoxColumn();
             colBatchBatchNo = new DataGridViewTextBoxColumn();
             colBatchShukkaNo = new DataGridViewTextBoxColumn();
             colBatchShaBan = new DataGridViewTextBoxColumn();
@@ -49,6 +51,8 @@ namespace LegacyShukka.Shukka
             lblShukkaNo = new Label();
             cboShukkaNo = new ComboBox();
             lblShukkaJoho = new Label();
+            lblRuikeiBatchNo = new Label();
+            txtRuikeiBatchNo = new TextBox();
             lblBatchNo = new Label();
             txtBatchNo = new TextBox();
             lblKeiryoJikoku = new Label();
@@ -58,6 +62,7 @@ namespace LegacyShukka.Shukka
             lblSetsumei = new Label();
             dgvMeisai = new DataGridView();
             colBinNo = new DataGridViewTextBoxColumn();
+            colBinKigo = new DataGridViewTextBoxColumn();
             colZairyoMei = new DataGridViewTextBoxColumn();
             colZairyoKbn = new DataGridViewTextBoxColumn();
             colKeiryoKeta = new DataGridViewTextBoxColumn();
@@ -106,14 +111,14 @@ namespace LegacyShukka.Shukka
             dgvBatch.AllowUserToResizeRows = false;
             dgvBatch.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvBatch.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvBatch.Columns.AddRange(new DataGridViewColumn[] { colBatchKeiryoJikoku, colBatchBatchNo, colBatchShukkaNo, colBatchShaBan, colBatchGenbaMei, colBatchHaigoNo, colBatchNeriRyo });
+            dgvBatch.Columns.AddRange(new DataGridViewColumn[] { colBatchKeiryoJikoku, colBatchRuikeiBatchNo, colBatchShukkaNo, colBatchBatchNo, colBatchShaBan, colBatchGenbaMei, colBatchHaigoNo, colBatchNeriRyo });
             dgvBatch.Location = new Point(12, 40);
             dgvBatch.MultiSelect = false;
             dgvBatch.Name = "dgvBatch";
             dgvBatch.ReadOnly = true;
             dgvBatch.RowHeadersVisible = false;
             dgvBatch.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvBatch.Size = new Size(430, 378);
+            dgvBatch.Size = new Size(486, 378);
             dgvBatch.TabIndex = 3;
             dgvBatch.CellClick += dgvBatch_CellClick;
             dgvBatch.SelectionChanged += dgvBatch_SelectionChanged;
@@ -126,15 +131,25 @@ namespace LegacyShukka.Shukka
             colBatchKeiryoJikoku.ReadOnly = true;
             colBatchKeiryoJikoku.Width = 70;
             //
+            // colBatchRuikeiBatchNo
+            //
+            dataGridViewCellStyle8.Alignment = DataGridViewContentAlignment.MiddleRight;
+            colBatchRuikeiBatchNo.DefaultCellStyle = dataGridViewCellStyle8;
+            colBatchRuikeiBatchNo.DataPropertyName = "RUIKEI_BATCH_NO";
+            colBatchRuikeiBatchNo.HeaderText = "当日累計";
+            colBatchRuikeiBatchNo.Name = "colBatchRuikeiBatchNo";
+            colBatchRuikeiBatchNo.ReadOnly = true;
+            colBatchRuikeiBatchNo.Width = 70;
+            //
             // colBatchBatchNo
             //
             dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleRight;
             colBatchBatchNo.DefaultCellStyle = dataGridViewCellStyle1;
             colBatchBatchNo.DataPropertyName = "BATCH_NO";
-            colBatchBatchNo.HeaderText = "バッチ";
+            colBatchBatchNo.HeaderText = "バッチ数";
             colBatchBatchNo.Name = "colBatchBatchNo";
             colBatchBatchNo.ReadOnly = true;
-            colBatchBatchNo.Width = 60;
+            colBatchBatchNo.Width = 70;
             //
             // colBatchShukkaNo
             //
@@ -184,7 +199,7 @@ namespace LegacyShukka.Shukka
             //
             lblShukkaNo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblShukkaNo.AutoSize = true;
-            lblShukkaNo.Location = new Point(452, 43);
+            lblShukkaNo.Location = new Point(508, 43);
             lblShukkaNo.Name = "lblShukkaNo";
             lblShukkaNo.Size = new Size(65, 12);
             lblShukkaNo.TabIndex = 4;
@@ -195,9 +210,9 @@ namespace LegacyShukka.Shukka
             cboShukkaNo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cboShukkaNo.DropDownStyle = ComboBoxStyle.DropDownList;
             cboShukkaNo.FormattingEnabled = true;
-            cboShukkaNo.Location = new Point(530, 40);
+            cboShukkaNo.Location = new Point(586, 40);
             cboShukkaNo.Name = "cboShukkaNo";
-            cboShukkaNo.Size = new Size(258, 20);
+            cboShukkaNo.Size = new Size(302, 20);
             cboShukkaNo.TabIndex = 5;
             cboShukkaNo.SelectionChangeCommitted += cboShukkaNo_SelectionChangeCommitted;
             //
@@ -205,81 +220,102 @@ namespace LegacyShukka.Shukka
             //
             lblShukkaJoho.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblShukkaJoho.AutoSize = true;
-            lblShukkaJoho.Location = new Point(530, 67);
+            lblShukkaJoho.Location = new Point(586, 67);
             lblShukkaJoho.Name = "lblShukkaJoho";
             lblShukkaJoho.Size = new Size(0, 12);
             lblShukkaJoho.TabIndex = 6;
+            //
+            // lblRuikeiBatchNo
+            //
+            lblRuikeiBatchNo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lblRuikeiBatchNo.AutoSize = true;
+            lblRuikeiBatchNo.Location = new Point(508, 92);
+            lblRuikeiBatchNo.Name = "lblRuikeiBatchNo";
+            lblRuikeiBatchNo.Size = new Size(125, 12);
+            lblRuikeiBatchNo.TabIndex = 7;
+            lblRuikeiBatchNo.Text = "当日累計バッチ数（*）";
+            //
+            // txtRuikeiBatchNo
+            //
+            txtRuikeiBatchNo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            txtRuikeiBatchNo.ImeMode = ImeMode.Disable;
+            txtRuikeiBatchNo.Location = new Point(642, 89);
+            txtRuikeiBatchNo.MaxLength = 3;
+            txtRuikeiBatchNo.Name = "txtRuikeiBatchNo";
+            txtRuikeiBatchNo.Size = new Size(40, 19);
+            txtRuikeiBatchNo.TabIndex = 8;
+            txtRuikeiBatchNo.TextAlign = HorizontalAlignment.Right;
             //
             // lblBatchNo
             //
             lblBatchNo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblBatchNo.AutoSize = true;
-            lblBatchNo.Location = new Point(452, 92);
+            lblBatchNo.Location = new Point(698, 92);
             lblBatchNo.Name = "lblBatchNo";
-            lblBatchNo.Size = new Size(89, 12);
-            lblBatchNo.TabIndex = 7;
-            lblBatchNo.Text = "バッチ番号（*）";
+            lblBatchNo.Size = new Size(77, 12);
+            lblBatchNo.TabIndex = 9;
+            lblBatchNo.Text = "バッチ数（*）";
             //
             // txtBatchNo
             //
             txtBatchNo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             txtBatchNo.ImeMode = ImeMode.Disable;
-            txtBatchNo.Location = new Point(546, 89);
-            txtBatchNo.MaxLength = 3;
+            txtBatchNo.Location = new Point(784, 89);
+            txtBatchNo.MaxLength = 2;
             txtBatchNo.Name = "txtBatchNo";
             txtBatchNo.Size = new Size(40, 19);
-            txtBatchNo.TabIndex = 8;
+            txtBatchNo.TabIndex = 10;
             txtBatchNo.TextAlign = HorizontalAlignment.Right;
             //
             // lblKeiryoJikoku
             //
             lblKeiryoJikoku.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblKeiryoJikoku.AutoSize = true;
-            lblKeiryoJikoku.Location = new Point(600, 92);
+            lblKeiryoJikoku.Location = new Point(508, 119);
             lblKeiryoJikoku.Name = "lblKeiryoJikoku";
             lblKeiryoJikoku.Size = new Size(77, 12);
-            lblKeiryoJikoku.TabIndex = 9;
+            lblKeiryoJikoku.TabIndex = 11;
             lblKeiryoJikoku.Text = "計量時刻（*）";
             //
             // txtKeiryoJikoku
             //
             txtKeiryoJikoku.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             txtKeiryoJikoku.ImeMode = ImeMode.Disable;
-            txtKeiryoJikoku.Location = new Point(682, 89);
+            txtKeiryoJikoku.Location = new Point(642, 116);
             txtKeiryoJikoku.MaxLength = 5;
             txtKeiryoJikoku.Name = "txtKeiryoJikoku";
             txtKeiryoJikoku.Size = new Size(50, 19);
-            txtKeiryoJikoku.TabIndex = 10;
+            txtKeiryoJikoku.TabIndex = 12;
             //
             // lblNeriRyo
             //
             lblNeriRyo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblNeriRyo.AutoSize = true;
-            lblNeriRyo.Location = new Point(452, 119);
+            lblNeriRyo.Location = new Point(698, 119);
             lblNeriRyo.Name = "lblNeriRyo";
             lblNeriRyo.Size = new Size(71, 12);
-            lblNeriRyo.TabIndex = 11;
+            lblNeriRyo.TabIndex = 13;
             lblNeriRyo.Text = "練量（*）m³";
             //
             // txtNeriRyo
             //
             txtNeriRyo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             txtNeriRyo.ImeMode = ImeMode.Disable;
-            txtNeriRyo.Location = new Point(546, 116);
+            txtNeriRyo.Location = new Point(784, 116);
             txtNeriRyo.MaxLength = 5;
             txtNeriRyo.Name = "txtNeriRyo";
             txtNeriRyo.Size = new Size(60, 19);
-            txtNeriRyo.TabIndex = 12;
+            txtNeriRyo.TabIndex = 14;
             txtNeriRyo.TextAlign = HorizontalAlignment.Right;
             //
             // lblSetsumei
             //
             lblSetsumei.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblSetsumei.AutoSize = true;
-            lblSetsumei.Location = new Point(452, 144);
+            lblSetsumei.Location = new Point(508, 144);
             lblSetsumei.Name = "lblSetsumei";
             lblSetsumei.Size = new Size(269, 12);
-            lblSetsumei.TabIndex = 13;
+            lblSetsumei.TabIndex = 15;
             lblSetsumei.Text = "表面水率は骨材だけ。空欄のビンは登録しません。";
             //
             // dgvMeisai
@@ -289,15 +325,15 @@ namespace LegacyShukka.Shukka
             dgvMeisai.AllowUserToResizeRows = false;
             dgvMeisai.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             dgvMeisai.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvMeisai.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colZairyoMei, colZairyoKbn, colKeiryoKeta, colSetteiChi, colKeiryoChi, colHyomensuiRitsu });
+            dgvMeisai.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colBinKigo, colZairyoMei, colZairyoKbn, colKeiryoKeta, colSetteiChi, colKeiryoChi, colHyomensuiRitsu });
             dgvMeisai.EditMode = DataGridViewEditMode.EditOnEnter;
-            dgvMeisai.Location = new Point(452, 163);
+            dgvMeisai.Location = new Point(508, 163);
             dgvMeisai.MultiSelect = false;
             dgvMeisai.Name = "dgvMeisai";
             dgvMeisai.RowHeadersVisible = false;
             dgvMeisai.SelectionMode = DataGridViewSelectionMode.CellSelect;
-            dgvMeisai.Size = new Size(336, 219);
-            dgvMeisai.TabIndex = 14;
+            dgvMeisai.Size = new Size(380, 219);
+            dgvMeisai.TabIndex = 16;
             //
             // colBinNo
             //
@@ -310,6 +346,15 @@ namespace LegacyShukka.Shukka
             colBinNo.SortMode = DataGridViewColumnSortMode.NotSortable;
             colBinNo.Width = 46;
             //
+            // colBinKigo
+            //
+            colBinKigo.DefaultCellStyle = dataGridViewCellStyle4;
+            colBinKigo.HeaderText = "記号";
+            colBinKigo.Name = "colBinKigo";
+            colBinKigo.ReadOnly = true;
+            colBinKigo.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colBinKigo.Width = 48;
+            //
             // colZairyoMei
             //
             dataGridViewCellStyle4.BackColor = SystemColors.Control;
@@ -318,7 +363,7 @@ namespace LegacyShukka.Shukka
             colZairyoMei.Name = "colZairyoMei";
             colZairyoMei.ReadOnly = true;
             colZairyoMei.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colZairyoMei.Width = 70;
+            colZairyoMei.Width = 60;
             //
             // colZairyoKbn
             //
@@ -368,10 +413,10 @@ namespace LegacyShukka.Shukka
             // btnShinki
             //
             btnShinki.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnShinki.Location = new Point(453, 390);
+            btnShinki.Location = new Point(553, 390);
             btnShinki.Name = "btnShinki";
             btnShinki.Size = new Size(80, 28);
-            btnShinki.TabIndex = 15;
+            btnShinki.TabIndex = 17;
             btnShinki.Text = "新規";
             btnShinki.UseVisualStyleBackColor = true;
             btnShinki.Click += btnShinki_Click;
@@ -379,10 +424,10 @@ namespace LegacyShukka.Shukka
             // btnToroku
             //
             btnToroku.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnToroku.Location = new Point(538, 390);
+            btnToroku.Location = new Point(638, 390);
             btnToroku.Name = "btnToroku";
             btnToroku.Size = new Size(80, 28);
-            btnToroku.TabIndex = 16;
+            btnToroku.TabIndex = 18;
             btnToroku.Text = "登録";
             btnToroku.UseVisualStyleBackColor = true;
             btnToroku.Click += btnToroku_Click;
@@ -390,10 +435,10 @@ namespace LegacyShukka.Shukka
             // btnSakujo
             //
             btnSakujo.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnSakujo.Location = new Point(623, 390);
+            btnSakujo.Location = new Point(723, 390);
             btnSakujo.Name = "btnSakujo";
             btnSakujo.Size = new Size(80, 28);
-            btnSakujo.TabIndex = 17;
+            btnSakujo.TabIndex = 19;
             btnSakujo.Text = "削除";
             btnSakujo.UseVisualStyleBackColor = true;
             btnSakujo.Click += btnSakujo_Click;
@@ -401,10 +446,10 @@ namespace LegacyShukka.Shukka
             // btnTojiru
             //
             btnTojiru.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnTojiru.Location = new Point(708, 390);
+            btnTojiru.Location = new Point(808, 390);
             btnTojiru.Name = "btnTojiru";
             btnTojiru.Size = new Size(80, 28);
-            btnTojiru.TabIndex = 18;
+            btnTojiru.TabIndex = 20;
             btnTojiru.Text = "閉じる";
             btnTojiru.UseVisualStyleBackColor = true;
             btnTojiru.Click += btnTojiru_Click;
@@ -413,7 +458,7 @@ namespace LegacyShukka.Shukka
             //
             AutoScaleDimensions = new SizeF(6F, 12F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 430);
+            ClientSize = new Size(900, 430);
             Controls.Add(btnTojiru);
             Controls.Add(btnSakujo);
             Controls.Add(btnToroku);
@@ -426,6 +471,8 @@ namespace LegacyShukka.Shukka
             Controls.Add(lblKeiryoJikoku);
             Controls.Add(txtBatchNo);
             Controls.Add(lblBatchNo);
+            Controls.Add(txtRuikeiBatchNo);
+            Controls.Add(lblRuikeiBatchNo);
             Controls.Add(lblShukkaJoho);
             Controls.Add(cboShukkaNo);
             Controls.Add(lblShukkaNo);
@@ -434,7 +481,7 @@ namespace LegacyShukka.Shukka
             Controls.Add(dtpShukkaBi);
             Controls.Add(lblShukkaBi);
             Font = new Font("MS UI Gothic", 9F, FontStyle.Regular, GraphicsUnit.Point, 128);
-            MinimumSize = new Size(640, 420);
+            MinimumSize = new Size(660, 420);
             Name = "FrmDokaju";
             StartPosition = FormStartPosition.CenterParent;
             Text = "動荷重（表面水含む）";
@@ -452,6 +499,7 @@ namespace LegacyShukka.Shukka
         private Label lblBatchIchiran;
         private DataGridView dgvBatch;
         private DataGridViewTextBoxColumn colBatchKeiryoJikoku;
+        private DataGridViewTextBoxColumn colBatchRuikeiBatchNo;
         private DataGridViewTextBoxColumn colBatchBatchNo;
         private DataGridViewTextBoxColumn colBatchShukkaNo;
         private DataGridViewTextBoxColumn colBatchShaBan;
@@ -461,6 +509,8 @@ namespace LegacyShukka.Shukka
         private Label lblShukkaNo;
         private ComboBox cboShukkaNo;
         private Label lblShukkaJoho;
+        private Label lblRuikeiBatchNo;
+        private TextBox txtRuikeiBatchNo;
         private Label lblBatchNo;
         private TextBox txtBatchNo;
         private Label lblKeiryoJikoku;
@@ -470,6 +520,7 @@ namespace LegacyShukka.Shukka
         private Label lblSetsumei;
         private DataGridView dgvMeisai;
         private DataGridViewTextBoxColumn colBinNo;
+        private DataGridViewTextBoxColumn colBinKigo;
         private DataGridViewTextBoxColumn colZairyoMei;
         private DataGridViewTextBoxColumn colZairyoKbn;
         private DataGridViewTextBoxColumn colKeiryoKeta;

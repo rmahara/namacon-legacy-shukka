@@ -25,7 +25,7 @@ public sealed class FrmKeiyakuTests : GamenTestBase
         FrmKeiyaku.SaveKeiyaku(NewData("K900"), true);
 
         Assert.True(FrmKeiyaku.IsSonzai("K900"));
-        Assert.Equal(4, FrmKeiyaku.GetIchiran().Rows.Count);
+        Assert.Equal(7, FrmKeiyaku.GetIchiran().Rows.Count);
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class FrmKeiyakuTests : GamenTestBase
         FrmKeiyaku.SaveKeiyaku(data, false);
 
         var dt = FrmKeiyaku.GetIchiran();
-        Assert.Equal(3, dt.Rows.Count);
+        Assert.Equal(6, dt.Rows.Count);
         Assert.Equal("名前を変えた現場", dt.Select("KEIYAKU_CD = 'K001'")[0]["GENBA_MEI"]);
     }
 
@@ -90,6 +90,6 @@ public sealed class FrmKeiyakuTests : GamenTestBase
             rowCount = dgv.Rows.Count;
         });
 
-        Assert.Equal(3, rowCount);
+        Assert.Equal(6, rowCount);
     }
 }

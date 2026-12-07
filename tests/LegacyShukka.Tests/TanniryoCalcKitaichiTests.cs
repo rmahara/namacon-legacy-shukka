@@ -66,29 +66,29 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 設定計()
     {
-        AssertBins(Kekka.SetteiKei, 1153m, 518m, 1318m, 1162m, 846m, 2078m, 1711m, 11.530m, 5.764m);
+        AssertBins(Kekka.SetteiKei, 1149m, 516m, 1314m, 1159m, 842m, 2072m, 1706m, 11.495m, 5.747m);
     }
 
     [Fact]
     public void 設定値の単位量A()
     {
-        AssertBins(Kekka.TanniA, 302.0m, 135.7m, 345.3m, 304.4m, 221.6m, 544.3m, 448.2m, 3.0203m, 1.5099m);
-        Assert.Equal(871.3m, Kekka.TanniA[SAI]);
-        Assert.Equal(992.5m, Kekka.TanniA[SO]);
+        AssertBins(Kekka.TanniA, 301.9m, 135.6m, 345.2m, 304.5m, 221.2m, 544.4m, 448.2m, 3.0200m, 1.5099m);
+        Assert.Equal(870.9m, Kekka.TanniA[SAI]);
+        Assert.Equal(992.6m, Kekka.TanniA[SO]);
     }
 
     [Fact]
     public void 計量値計()
     {
-        AssertBins(Kekka.KeiryoKei, 1153m, 517m, 1304m, 1163m, 830m, 2071m, 1727m, 11.500m, 5.700m);
+        AssertBins(Kekka.KeiryoKei, 1149m, 515m, 1300m, 1158m, 826m, 2065m, 1722m, 11.465m, 5.683m);
     }
 
     [Fact]
     public void 運搬車1台分平均単位量B()
     {
-        AssertBins(Kekka.TanniB, 302.0m, 135.4m, 341.6m, 304.6m, 217.4m, 542.5m, 452.4m, 3.0124m, 1.4931m);
-        // 丸める前の合計なら 863.7 になる。丸めた後の合計で 863.6
-        Assert.Equal(863.6m, Kekka.TanniB[SAI]);
+        AssertBins(Kekka.TanniB, 301.9m, 135.3m, 341.5m, 304.2m, 217.0m, 542.5m, 452.4m, 3.0122m, 1.4931m);
+        // 丸める前の合計なら 862.8 になる。丸めた後の合計で 862.7
+        Assert.Equal(862.7m, Kekka.TanniB[SAI]);
         Assert.Equal(994.9m, Kekka.TanniB[SO]);
     }
 
@@ -162,10 +162,10 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 骨材の表面水戻し量()
     {
-        Assert.Equal(36.4m, Kekka.ModoshiRyo[RETSU_MIZU]);
+        Assert.Equal(36.3m, Kekka.ModoshiRyo[RETSU_MIZU]);
         Assert.Equal(-8.1m, Kekka.ModoshiRyo[RETSU_SAI1]);
         Assert.Equal(-9.4m, Kekka.ModoshiRyo[RETSU_SAI2]);
-        Assert.Equal(-10.4m, Kekka.ModoshiRyo[RETSU_SAI3]);
+        Assert.Equal(-10.3m, Kekka.ModoshiRyo[RETSU_SAI3]);
         Assert.Equal(-3.2m, Kekka.ModoshiRyo[RETSU_SO1]);
         Assert.Equal(-5.3m, Kekka.ModoshiRyo[RETSU_SO2]);
         Assert.Null(Kekka.ModoshiRyo[RETSU_CEMENT]);
@@ -177,8 +177,8 @@ public class TanniryoCalcKitaichiTests
     [Fact]
     public void 骨材の表面水戻し後と逆算後()
     {
-        AssertBins(Kekka.ModoshiGo, 302.0m, 171.8m, 333.5m, 295.2m, 207.0m, 539.3m, 447.1m, 3.0124m, 1.4931m);
-        AssertBins(Kekka.GyakusanGo, 302.0m, 171.8m, 333.5m, 295.2m, 207.0m, 539.3m, 447.1m, 3.0124m, 1.4931m);
+        AssertBins(Kekka.ModoshiGo, 301.9m, 171.6m, 333.4m, 294.8m, 206.7m, 539.3m, 447.1m, 3.0122m, 1.4931m);
+        AssertBins(Kekka.GyakusanGo, 301.9m, 171.6m, 333.4m, 294.8m, 206.7m, 539.3m, 447.1m, 3.0122m, 1.4931m);
         Assert.Null(Kekka.ModoshiGo[SAI]);
         Assert.Null(Kekka.ModoshiGo[SO]);
         Assert.Null(Kekka.GyakusanGo[SAI]);
@@ -225,10 +225,10 @@ public class TanniryoCalcKitaichiTests
         Assert.Equal(2, Kekka.SetteiChi.Count);
         Assert.Equal(1, Kekka.SetteiChi[0].BatchNo);
         Assert.Equal(2.00m, Kekka.SetteiChi[0].NeriRyo);
-        Assert.Equal(615m, Kekka.SetteiChi[0].Atai[RETSU_CEMENT]);
+        Assert.Equal(613m, Kekka.SetteiChi[0].Atai[RETSU_CEMENT]);
         Assert.Equal(1.75m, Kekka.SetteiChi[1].NeriRyo);
-        Assert.Equal(2.690m, Kekka.SetteiChi[1].Atai[RETSU_EKI2]);
-        Assert.Equal(806m, Kekka.KeiryoChi[1].Atai[RETSU_SO2]);
+        Assert.Equal(2.682m, Kekka.SetteiChi[1].Atai[RETSU_EKI2]);
+        Assert.Equal(804m, Kekka.KeiryoChi[1].Atai[RETSU_SO2]);
         Assert.Equal(5.1m, Kekka.HyomensuiRitsu[0].Atai[RETSU_SAI3]);
         Assert.Null(Kekka.SetteiChi[0].Atai[SAI]);
     }
@@ -241,54 +241,53 @@ public class TanniryoCalcKitaichiTests
         var settei1 = gyo.First(g => g.Shubetsu == TanniryoGyoShubetsu.SetteiChi);
         Assert.Equal("設定値", settei1.Daimidashi);
         Assert.Equal("1バッチ目 練量 2.00", settei1.Shomidashi);
-        Assert.Equal("615", settei1.Atai[RETSU_CEMENT]);
-        Assert.Equal("6.150", settei1.Atai[RETSU_EKI1]);
+        Assert.Equal("613", settei1.Atai[RETSU_CEMENT]);
+        Assert.Equal("6.131", settei1.Atai[RETSU_EKI1]);
 
         var a = gyo.Single(g => g.Shubetsu == TanniryoGyoShubetsu.TanniA);
-        Assert.Equal("302.0", a.Atai[RETSU_CEMENT]);
-        Assert.Equal("135.7", a.Atai[RETSU_MIZU]);
-        Assert.Equal("3.0203", a.Atai[RETSU_EKI1]);
-        Assert.Equal("871.3", a.Atai[SAI]);
+        Assert.Equal("301.9", a.Atai[RETSU_CEMENT]);
+        Assert.Equal("135.6", a.Atai[RETSU_MIZU]);
+        Assert.Equal("3.0200", a.Atai[RETSU_EKI1]);
+        Assert.Equal("870.9", a.Atai[SAI]);
         Assert.Null(a.Atai[RETSU_ZAI1]);
 
         var heikin = gyo.Single(g => g.Shubetsu == TanniryoGyoShubetsu.HyomensuiRitsuHeikin);
         Assert.Equal("2.4", heikin.Atai[RETSU_SAI1]);
 
         var modoshi = gyo.Single(g => g.Shubetsu == TanniryoGyoShubetsu.ModoshiRyo);
-        Assert.Equal("36.4", modoshi.Atai[RETSU_MIZU]);
-        Assert.Equal("-10.4", modoshi.Atai[RETSU_SAI3]);
+        Assert.Equal("36.3", modoshi.Atai[RETSU_MIZU]);
+        Assert.Equal("-10.3", modoshi.Atai[RETSU_SAI3]);
     }
 
     [Fact]
-    public void バッチ番号が1日の通し番号でも帳票は伝票の中の順番で何バッチ目かを出し値は変わらない()
+    public void 何バッチ目はバッチ数の値をそのまま出し値は変わらない()
     {
-        // 2件目の伝票（バッチ番号 3、4）として同じデータを計算する
+        // バッチ数が 3、4 の伝票として同じデータを計算する（当日累計バッチ数は帳票に出さない）
         var moto = TestData.Shukka90102();
         var nyuryoku = moto with { Dokaju = moto.Dokaju.Select(d => d with { BatchNo = d.BatchNo + 2 }).ToList() };
 
         var gyo = TanniryoCalc.Keisan(nyuryoku).ToInjiGyo();
         var motoGyo = Kekka.ToInjiGyo();
 
-        Assert.Equal(motoGyo.Select(g => g.Shomidashi), gyo.Select(g => g.Shomidashi));
         Assert.Equal(motoGyo.Select(g => string.Join("|", g.Atai)), gyo.Select(g => string.Join("|", g.Atai)));
         var settei = gyo.Where(g => g.Shubetsu == TanniryoGyoShubetsu.SetteiChi).ToArray();
-        Assert.Equal("1バッチ目 練量 2.00", settei[0].Shomidashi);
-        Assert.Equal("2バッチ目 練量 1.75", settei[1].Shomidashi);
+        Assert.Equal("3バッチ目 練量 2.00", settei[0].Shomidashi);
+        Assert.Equal("4バッチ目 練量 1.75", settei[1].Shomidashi);
     }
 
     [Fact]
-    public void 何バッチ目かはバッチ番号の小さい順に数える()
+    public void バッチの行はバッチ数の小さい順に並べる()
     {
-        // 入力の並びがバッチ番号順でなくても、番号の小さい順に 1バッチ目、2バッチ目
+        // 入力の並びがバッチ数の順でなくても、小さい順に並べる。見出しはバッチ数の値
         var moto = TestData.Shukka90102();
         var dokaju = moto.Dokaju.Select(d => d with { BatchNo = d.BatchNo == 1 ? 7 : 5 }).Reverse().ToList();
 
         var settei = TanniryoCalc.Keisan(moto with { Dokaju = dokaju }).ToInjiGyo()
             .Where(g => g.Shubetsu == TanniryoGyoShubetsu.SetteiChi).ToArray();
 
-        // バッチ 5（元のバッチ2、練量 1.75）が 1バッチ目
-        Assert.Equal("1バッチ目 練量 1.75", settei[0].Shomidashi);
-        Assert.Equal("2バッチ目 練量 2.00", settei[1].Shomidashi);
+        // バッチ数 5（元のバッチ2、練量 1.75）が先
+        Assert.Equal("5バッチ目 練量 1.75", settei[0].Shomidashi);
+        Assert.Equal("7バッチ目 練量 2.00", settei[1].Shomidashi);
     }
 
     [Fact]

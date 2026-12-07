@@ -294,8 +294,9 @@ public class TanniryoCalcKisokuTests
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(13, 100m, 101m), D(10, 50m, 50m), D(9, 200m, 200m, 2.0m), D(1, 1.5m, 1.5m) },
             bins: bins));
 
-        Assert.Equal(new[] { "セメント", "混和材B", "混和材A", "水", "細C", "細B", "細A", "細骨材計", "粗C", "粗B", "粗A", "粗骨材計",
-            "混和剤C", "混和剤B", "混和剤A" }, kekka.Retsu.Select(r => r.Midashi));
+        // 見出しは材料区分と区分の中のビン番号順で決める（ビンの材料名は使わない）
+        Assert.Equal(new[] { "セメント", "混和材①", "混和材②", "水", "細骨材①", "細骨材②", "細骨材③", "細骨材計",
+            "粗骨材①", "粗骨材②", "粗骨材③", "粗骨材計", "混和剤①", "混和剤②", "混和剤③" }, kekka.Retsu.Select(r => r.Midashi));
         Assert.Equal(100.0m, kekka.TanniA[RETSU_CEMENT]);
         Assert.Equal(1m, kekka.Sa[RETSU_CEMENT]);
         Assert.Equal(50.0m, kekka.TanniA[RETSU_MIZU]);
@@ -305,6 +306,44 @@ public class TanniryoCalcKisokuTests
         Assert.Equal(1.5m, kekka.TanniA[RETSU_EKI1]);
         // 水の戻し量は骨材の戻し量から出す
         Assert.Equal(-kekka.ModoshiRyo[RETSU_SAI3], kekka.ModoshiRyo[RETSU_MIZU]);
+    }
+
+    [Fact]
+    public void 配合表の列の名前は材料区分と区分の中の順番で決まる()
+    {
+        Assert.Equal(new[] { "セメント", "混和材①", "混和材②", "水", "細骨材①", "細骨材②", "細骨材③", "細骨材計",
+            "粗骨材①", "粗骨材②", "粗骨材③", "粗骨材計", "混和剤①", "混和剤②", "混和剤③" },
+            Enumerable.Range(0, TanniryoCalc.RETSU_SU).Select(TanniryoCalc.GetRetsuMei));
+    }
+
+    [Fact]
+    public void ビンの材料名を変えても帳票の列見出しは変わらない()
+    {
+        var mae = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100m, 100m) }));
+        var bins = HyojunBins().Select(b => b with { ZairyoMei = "実際の材料名" + b.BinNo }).ToList();
+        var ato = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100m, 100m) }, bins: bins));
+
+        Assert.Equal(mae.Retsu.Select(r => r.Midashi), ato.Retsu.Select(r => r.Midashi));
+        Assert.Equal("粗骨材①", ato.Retsu[R(SO1)].Midashi);
+        Assert.DoesNotContain(ato.Retsu, r => r.Midashi.StartsWith("実際の材料名"));
+    }
+
+    [Fact]
+    public void ビン番号から配合表の列の名前を引ける()
+    {
+        // 細骨材がビン 12、2、7 → 2 が細骨材①、7 が細骨材②、12 が細骨材③
+        var bins = new[]
+        {
+            new BinJoho(12, 4, "山砂", 0, 1, true), new BinJoho(2, 4, "陸砂", 0, 1, false), new BinJoho(7, 4, "砕砂", 0, 1, true),
+            new BinJoho(5, 1, "普通ポルトランド", 0, 1, true),
+        };
+
+        var mei = TanniryoCalc.GetBinRetsuMei(bins);
+
+        Assert.Equal("細骨材①", mei[2]);
+        Assert.Equal("細骨材②", mei[7]);
+        Assert.Equal("細骨材③", mei[12]);
+        Assert.Equal("セメント", mei[5]);
     }
 
     [Fact]

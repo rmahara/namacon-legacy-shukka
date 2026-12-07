@@ -35,6 +35,15 @@ public static class ZairyoKbn
         return kbn >= CEMENT && kbn <= Max ? KBN_MEI[kbn] : "";
     }
 
+    // 区分のビン記号の頭の文字（添字が区分）。セメント C、混和材 F、水 W、細骨材 S、粗骨材 G、混和剤 AE
+    private static readonly string[] KBN_KIGO = { "", "C", "F", "W", "S", "G", "AE" };
+
+    /// <summary>区分のビン記号の頭の文字を返す（範囲外は空文字）。前の版の DB にビン記号を入れるときに使う</summary>
+    public static string GetKigo(int kbn)
+    {
+        return kbn >= CEMENT && kbn <= Max ? KBN_KIGO[kbn] : "";
+    }
+
     /// <summary>骨材（細骨材・粗骨材）か。混合比率と表面水率は骨材だけ入力できる</summary>
     public static bool IsKotsuzai(int kbn)
     {

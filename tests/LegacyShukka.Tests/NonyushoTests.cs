@@ -229,7 +229,7 @@ public sealed class NonyushoKeisanTests
     }
 
     [Fact]
-    public void 配合表の列は材料区分と区分の中のビン番号順で決める()
+    public void 配合表の列と見出しは材料区分と区分の中のビン番号順で決めビンの材料名は見出しに使わない()
     {
         // ビン番号の並びが配合表の順と違うビン（細骨材はビン 21 と 20、混和材は 31 と 30、混和剤は 40 と 41）
         var bins = new List<BinJoho>
@@ -251,15 +251,15 @@ public sealed class NonyushoKeisanTests
 
         Assert.Equal(13, data.HaigoRetsu.Count);
         Assert.Equal(("セメント", "300"), (data.HaigoRetsu[0].Midashi, data.HaigoRetsu[0].Atai));
-        Assert.Equal(("混和材A", "20"), (data.HaigoRetsu[1].Midashi, data.HaigoRetsu[1].Atai));
-        Assert.Equal(("混和材B", "10"), (data.HaigoRetsu[2].Midashi, data.HaigoRetsu[2].Atai));
+        Assert.Equal(("混和材①", "20"), (data.HaigoRetsu[1].Midashi, data.HaigoRetsu[1].Atai));
+        Assert.Equal(("混和材②", "10"), (data.HaigoRetsu[2].Midashi, data.HaigoRetsu[2].Atai));
         Assert.Equal(("水", "170"), (data.HaigoRetsu[3].Midashi, data.HaigoRetsu[3].Atai));
-        Assert.Equal(("細骨材X", "400"), (data.HaigoRetsu[4].Midashi, data.HaigoRetsu[4].Atai));
-        Assert.Equal(("細骨材Y", "380"), (data.HaigoRetsu[5].Midashi, data.HaigoRetsu[5].Atai));
-        Assert.Equal(("粗骨材", "900"), (data.HaigoRetsu[7].Midashi, data.HaigoRetsu[7].Atai));
-        Assert.Equal(("混和剤A", "3.000"), (data.HaigoRetsu[10].Midashi, data.HaigoRetsu[10].Atai));
-        Assert.Equal(("混和剤B", "2.500"), (data.HaigoRetsu[11].Midashi, data.HaigoRetsu[11].Atai));
-        // ビンのない列は見出しを既定の名前にして値は空欄
+        Assert.Equal(("細骨材①", "400"), (data.HaigoRetsu[4].Midashi, data.HaigoRetsu[4].Atai));
+        Assert.Equal(("細骨材②", "380"), (data.HaigoRetsu[5].Midashi, data.HaigoRetsu[5].Atai));
+        Assert.Equal(("粗骨材①", "900"), (data.HaigoRetsu[7].Midashi, data.HaigoRetsu[7].Atai));
+        Assert.Equal(("混和剤①", "3.000"), (data.HaigoRetsu[10].Midashi, data.HaigoRetsu[10].Atai));
+        Assert.Equal(("混和剤②", "2.500"), (data.HaigoRetsu[11].Midashi, data.HaigoRetsu[11].Atai));
+        // ビンのない列も見出しは同じ決まりの名前にして値は空欄
         Assert.Equal(("細骨材③", ""), (data.HaigoRetsu[6].Midashi, data.HaigoRetsu[6].Atai));
         // 水結合材比は混和材を両方足す: 170 ÷（300 ＋ 20 ＋ 10）× 100 = 51.51… → 51.5
         Assert.Equal("51.5", data.MizuKetsugozaiHi);
@@ -756,6 +756,7 @@ public sealed class NonyushoGamenTests : GamenTestBase
         {
             using var frm = new FrmJisseki();
             frm.ShokiHyoji();
+            frm.ShowShukkaBi(new DateTime(2026, 12, 2));
             frm.SelectShukka("903-01");
             sentaku = frm.GetNonyushoTaishoNo();
             frm.ShowShinki();
