@@ -105,15 +105,15 @@ namespace LegacyShukka.Report
             try
             {
                 HozonSettei(kijun, gosaKeta);
-                IReadOnlyList<string> shukkaNoList = TanniryoCalc.GetShukkaNoList(
+                IReadOnlyList<DenpyoKey> denpyoList = TanniryoCalc.GetDenpyoList(
                     dtpShukkaBiFrom.Value.Date, dtpShukkaBiTo.Value.Date, txtShukkaNoFrom.Text, txtShukkaNoTo.Text);
-                if (shukkaNoList.Count == 0)
+                if (denpyoList.Count == 0)
                 {
                     MessageBox.Show("条件に合う出荷実績がありません。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
-                using var frm = new FrmTanniryoPreview(shukkaNoList, chkKijunInji.Checked);
+                using var frm = new FrmTanniryoPreview(denpyoList, chkKijunInji.Checked);
                 frm.ShowDialog(this);
             }
             catch (Exception ex)

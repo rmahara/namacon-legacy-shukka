@@ -5,7 +5,8 @@ using Microsoft.Data.Sqlite;
 namespace LegacyShukka.Tests;
 
 /// <summary>
-/// 小数の列が REAL の前の版の DB を、起動時に TEXT の列へ作り直す移行（設計書 5）
+/// 小数の列が REAL の前の版の DB を、起動時に TEXT の列へ作り直す移行（設計書 5）。
+/// 予定・伝票・動荷重はキーの移行（DbKeyIkoTests）で今の定義に作り直したうえで値を TEXT にする
 /// </summary>
 [Collection("DB")]
 public sealed class DbSuchiIkoTests : IDisposable
@@ -40,7 +41,10 @@ public sealed class DbSuchiIkoTests : IDisposable
             "SELECT type FROM pragma_table_info(@TABLE) WHERE name = @RETSU", DbAccess.P("@TABLE", table), DbAccess.P("@RETSU", retsu)));
     }
 
-    /// <summary>前の版の M_HAIGO・T_YOTEI（小数の列が REAL）を作って値を入れる</summary>
+    /// <summary>
+    /// 前の版の M_HAIGO・T_YOTEI（小数の列が REAL）を作って値を入れる。T_YOTEI は予定番号がキーの版なので、
+    /// 起動するとキーも直す（予定番号 7 → 2026-01-05 の 001-01、8 → 001-02）
+    /// </summary>
     private static void MakeMaeNoHaigoYotei()
     {
         DbAccess.Execute(
@@ -52,7 +56,7 @@ public sealed class DbSuchiIkoTests : IDisposable
             "CREATE TABLE T_YOTEI (YOTEI_NO INTEGER PRIMARY KEY AUTOINCREMENT, SHUKKA_BI TEXT, KEIYAKU_CD TEXT, HAIGO_NO TEXT, " +
             "YOTEI_SURYO REAL, KAISHI_JIKOKU TEXT, BIKO TEXT)");
         DbAccess.Execute("INSERT INTO T_YOTEI (YOTEI_NO, SHUKKA_BI, HAIGO_NO, YOTEI_SURYO) VALUES (7, '2026-01-05', 'X001', 3.3)");
-        DbAccess.Execute("INSERT INTO T_YOTEI (YOTEI_NO, SHUKKA_BI, HAIGO_NO, YOTEI_SURYO) VALUES (8, '2026-01-05', 'X001', 0.1)");
+        DbAccess.Execute("INSERT INTO T_YOTEI (YOTEI_NO, SHUKKA_BI, HAIGO_NO, YOTEI_SURYO) VALUES (8, '2026-01-05', 'X002', 0.1)");
     }
 
     [Fact]
@@ -66,8 +70,8 @@ public sealed class DbSuchiIkoTests : IDisposable
         Assert.Equal("TEXT", Kata("M_HAIGO", "SAIKOTSUZAI_RITSU"));
         Assert.Equal("TEXT", Kata("T_YOTEI", "YOTEI_SURYO"));
         // 前の版で REAL に 3.3 が入っていたら "3.3"（"3.2999999999999998" にしない）
-        Assert.Equal("3.3", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE YOTEI_NO = 7"));
-        Assert.Equal("0.1", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE YOTEI_NO = 8"));
+        Assert.Equal("3.3", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE SHUKKA_NO = 1 AND EDABAN = 1"));
+        Assert.Equal("0.1", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE SHUKKA_NO = 1 AND EDABAN = 2"));
         Assert.Equal("1.015", DbAccess.Scalar("SELECT YOSEKI_WARIMASHI FROM M_HAIGO WHERE HAIGO_NO = 'X001'"));
         Assert.Equal("47.3", DbAccess.Scalar("SELECT SAIKOTSUZAI_RITSU FROM M_HAIGO WHERE HAIGO_NO = 'X001'"));
         Assert.Equal("1", DbAccess.Scalar("SELECT YOSEKI_WARIMASHI FROM M_HAIGO WHERE HAIGO_NO = 'X002'"));
@@ -75,11 +79,11 @@ public sealed class DbSuchiIkoTests : IDisposable
         // ほかの列の値もそのまま
         Assert.Equal("普通", DbAccess.Scalar("SELECT YOBIKATA FROM M_HAIGO WHERE HAIGO_NO = 'X001'"));
         Assert.Equal(21L, DbAccess.Scalar("SELECT YOBI_KYODO FROM M_HAIGO WHERE HAIGO_NO = 'X001'"));
-        Assert.Equal(3.3m, DbAccess.ToDecimal(DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE YOTEI_NO = 7")));
+        Assert.Equal(3.3m, DbAccess.ToDecimal(DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE SHUKKA_NO = 1 AND EDABAN = 1")));
     }
 
     [Fact]
-    public void 作り直したテーブルは主キーと自動の番号を今の定義のまま持つ()
+    public void 作り直したテーブルは主キーを今の定義のまま持つ()
     {
         MakeMaeNoHaigoYotei();
 
@@ -87,11 +91,11 @@ public sealed class DbSuchiIkoTests : IDisposable
 
         // 主キー（重複は入らない）
         Assert.ThrowsAny<SqliteException>(() => DbAccess.Execute("INSERT INTO M_HAIGO (HAIGO_NO) VALUES ('X001')"));
-        Assert.Equal(1L, DbAccess.Scalar("SELECT pk FROM pragma_table_info('T_YOTEI') WHERE name = 'YOTEI_NO'"));
-        // 予定番号は前の版の続きから振る
-        DbAccess.Execute("INSERT INTO T_YOTEI (SHUKKA_BI, YOTEI_SURYO) VALUES ('2026-01-06', @V)", DbAccess.P("@V", 2.50m));
-        Assert.Equal(9L, DbAccess.Scalar("SELECT MAX(YOTEI_NO) FROM T_YOTEI"));
-        Assert.Equal("2.50", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE YOTEI_NO = 9"));
+        Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('T_YOTEI') WHERE name = 'YOTEI_NO'"));
+        Assert.ThrowsAny<SqliteException>(() =>
+            DbAccess.Execute("INSERT INTO T_YOTEI (SHUKKA_BI, SHUKKA_NO, EDABAN) VALUES ('2026-01-05', 1, 2)"));
+        DbAccess.Execute("INSERT INTO T_YOTEI (SHUKKA_BI, SHUKKA_NO, EDABAN, YOTEI_SURYO) VALUES ('2026-01-06', 1, 1, @V)", DbAccess.P("@V", 2.50m));
+        Assert.Equal("2.50", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE SHUKKA_BI = '2026-01-06'"));
         // 作り直しに使ったテーブルは残さない
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE '%IKO%'"));
     }
@@ -102,12 +106,12 @@ public sealed class DbSuchiIkoTests : IDisposable
         MakeMaeNoHaigoYotei();
 
         DbInit.Init();
-        DbAccess.Execute("UPDATE T_YOTEI SET YOTEI_SURYO = @V WHERE YOTEI_NO = 8", DbAccess.P("@V", 4.20m));
+        DbAccess.Execute("UPDATE T_YOTEI SET YOTEI_SURYO = @V WHERE SHUKKA_NO = 1 AND EDABAN = 2", DbAccess.P("@V", 4.20m));
         DbInit.Init();
 
         Assert.Equal("TEXT", Kata("T_YOTEI", "YOTEI_SURYO"));
-        Assert.Equal("3.3", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE YOTEI_NO = 7"));
-        Assert.Equal("4.20", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE YOTEI_NO = 8"));
+        Assert.Equal("3.3", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE SHUKKA_NO = 1 AND EDABAN = 1"));
+        Assert.Equal("4.20", DbAccess.Scalar("SELECT YOTEI_SURYO FROM T_YOTEI WHERE SHUKKA_NO = 1 AND EDABAN = 2"));
         Assert.Equal(2L, DbAccess.Scalar("SELECT COUNT(*) FROM T_YOTEI"));
     }
 
@@ -122,6 +126,8 @@ public sealed class DbSuchiIkoTests : IDisposable
             "CREATE TABLE T_DOKAJU (SHUKKA_NO TEXT NOT NULL, BATCH_NO INTEGER NOT NULL, BIN_NO INTEGER NOT NULL, " +
             "NERI_RYO REAL, SETTEI_CHI REAL, KEIRYO_CHI REAL, HYOMENSUI_RITSU REAL, PRIMARY KEY (SHUKKA_NO, BATCH_NO, BIN_NO))");
         DbAccess.Execute("INSERT INTO T_DOKAJU (SHUKKA_NO, BATCH_NO, BIN_NO, NERI_RYO, SETTEI_CHI, KEIRYO_CHI, HYOMENSUI_RITSU) VALUES ('X-01', 1, 7, 1.75, 270.9, 271.3, NULL)");
+        // 動荷重を移す先の伝票（X-01 → 2026-01-05 の 001-01-01）
+        MaeNoDb.CreateYoteiToJisseki("2026-01-05", "X-01");
 
         DbInit.Init();
 
@@ -136,7 +142,8 @@ public sealed class DbSuchiIkoTests : IDisposable
         // 入力した単位量の列は足したうえで配合表単位量を写す（前からの移行）
         Assert.Equal("3.3", DbAccess.Scalar("SELECT TANNI_RYO FROM M_HAIGO_TANNI"));
         Assert.Equal("3.3", DbAccess.Scalar("SELECT HAIGO_RYO FROM M_HAIGO_TANNI"));
-        var d = DbAccess.Query("SELECT NERI_RYO, SETTEI_CHI, KEIRYO_CHI, RUIKEI_BATCH_NO FROM T_DOKAJU").Rows[0];
+        var d = DbAccess.Query("SELECT NERI_RYO, SETTEI_CHI, KEIRYO_CHI, RUIKEI_BATCH_NO FROM T_DOKAJU WHERE " +
+            TestData.DkWhere("2026-01-05", "001-01-01")).Rows[0];
         Assert.Equal("1.75", d["NERI_RYO"]);
         Assert.Equal("270.9", d["SETTEI_CHI"]);
         Assert.Equal("271.3", d["KEIRYO_CHI"]);
@@ -171,6 +178,8 @@ public sealed class DbSuchiIkoTests : IDisposable
             "NERI_RYO REAL, SETTEI_CHI REAL, KEIRYO_CHI REAL, HYOMENSUI_RITSU REAL)");
         DbAccess.Execute("INSERT INTO T_DOKAJU (SHUKKA_NO, BATCH_NO, BIN_NO, NERI_RYO) VALUES ('X-01', 1, 7, 2.0)");
         DbAccess.Execute("INSERT INTO T_DOKAJU (SHUKKA_NO, BATCH_NO, BIN_NO, NERI_RYO) VALUES ('X-01', 1, 7, 2.0)");
+        MaeNoDb.CreateJisseki();
+        MaeNoDb.AddJisseki("X-01", "2026-01-05", 7, "", "X001", "08:00", 1);
 
         Assert.ThrowsAny<SqliteException>(DbInit.Init);
 
@@ -183,5 +192,8 @@ public sealed class DbSuchiIkoTests : IDisposable
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('T_DOKAJU') WHERE name = 'KEIRYO_JIKOKU'"));
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE '%IKO%'"));
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'M_BIN'"));
+        // キーの移行も巻き戻る（前の版のテーブルの名前は元のまま）
+        Assert.Equal(1L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('T_YOTEI') WHERE name = 'YOTEI_NO'"));
+        Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE '%" + DbInit.KYU_TABLE_ATO + "'"));
     }
 }

@@ -81,15 +81,42 @@ public static class DbAccess
     }
 
     /// <summary>
-    /// 既存の接続・トランザクションで SELECT を実行して DataTable で返す
+    /// 既存の接続・トランザクションで SELECT を実行して DataTable で返す。
+    /// DataTable.Load は使わない。Load はテーブルの主キーの情報から DataTable に主キーを付けるので、
+    /// 複合主キー（出荷日＋出荷No＋枝番…）の一部の列だけを SELECT すると、その列の値が同じ行を1行にまとめてしまう。
+    /// 列の型は Load と同じく結果の列の情報（GetSchemaTable の DataType）から決め、主キーや制約は付けない
     /// </summary>
     public static DataTable Query(SqliteConnection cn, SqliteTransaction? tran, string sql, params SqliteParameter[] prms)
     {
         using var cmd = CreateCommand(cn, tran, sql, prms);
         using var reader = cmd.ExecuteReader();
         var dt = new DataTable();
-        dt.Load(reader);
+        DataTable? schema = reader.GetSchemaTable();
+        for (int i = 0; i < reader.FieldCount; i++)
+        {
+            Type kata = schema?.Rows[i]["DataType"] as Type ?? reader.GetFieldType(i);
+            dt.Columns.Add(GetRetsuMei(dt, reader.GetName(i)), kata);
+        }
+        var values = new object[reader.FieldCount];
+        dt.BeginLoadData();
+        while (reader.Read())
+        {
+            reader.GetValues(values);
+            dt.LoadDataRow(values, true);
+        }
+        dt.EndLoadData();
         return dt;
+    }
+
+    /// <summary>DataTable の列名。同じ名前の列がすでにあれば後ろに番号を付ける（Load と同じ。例: SHUKKA_BI1）</summary>
+    private static string GetRetsuMei(DataTable dt, string name)
+    {
+        string mei = name;
+        for (int n = 1; dt.Columns.Contains(mei); n++)
+        {
+            mei = name + n.ToString(CultureInfo.InvariantCulture);
+        }
+        return mei;
     }
 
     /// <summary>

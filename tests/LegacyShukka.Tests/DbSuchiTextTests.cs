@@ -120,12 +120,13 @@ public sealed class DbSuchiTextTests : IDisposable
     public void バッチの練量は文字の順でなく数値の大きい方を返す()
     {
         // 同じバッチのビンの行に "9" と "10" が入っていても、文字の比較（"9" > "10"）にしない
-        DbAccess.Execute("UPDATE T_DOKAJU SET NERI_RYO = '9' WHERE SHUKKA_NO = '901-02' AND BATCH_NO = 1");
-        DbAccess.Execute("UPDATE T_DOKAJU SET NERI_RYO = '10' WHERE SHUKKA_NO = '901-02' AND BATCH_NO = 1 AND BIN_NO = 8");
+        string where = TestData.DkWhere("2026-12-01", "001-01-01");
+        DbAccess.Execute("UPDATE T_DOKAJU SET NERI_RYO = '9' WHERE " + where + " AND BATCH_NO = 1");
+        DbAccess.Execute("UPDATE T_DOKAJU SET NERI_RYO = '10' WHERE " + where + " AND BATCH_NO = 1 AND BIN_NO = 8");
 
-        decimal? neri = FrmDokaju.GetNeriRyo("901-02", 1);
+        decimal? neri = FrmDokaju.GetNeriRyo(TestData.Dk("2026-12-01", "001-01-01"), 1);
         var ichiran = FrmDokaju.GetBatchIchiran("2026-12-01");
-        var gyo = ichiran.Rows.Cast<DataRow>().Single(r => DbAccess.ToStr(r["SHUKKA_NO"]) == "901-02" && DbAccess.ToInt(r["BATCH_NO"]) == 1);
+        var gyo = ichiran.Rows.Cast<DataRow>().Single(r => DbAccess.ToStr(r["DENPYO_NO"]) == "001-01-01" && DbAccess.ToInt(r["BATCH_NO"]) == 1);
 
         Assert.Equal(10m, neri);
         Assert.Equal(10m, DbAccess.ToDecimal(gyo["NERI_RYO"]));

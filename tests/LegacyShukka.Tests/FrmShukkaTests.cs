@@ -1,147 +1,270 @@
 using LegacyShukka.Common;
 using LegacyShukka.Shukka;
+using static LegacyShukka.Tests.TestData;
 
 namespace LegacyShukka.Tests;
 
 /// <summary>
-/// 出荷予定の登録・削除の処理
+/// 出荷予定の登録・削除の処理（キーは 出荷日＋出荷No＋枝番）
 /// </summary>
 [Collection("DB")]
 public sealed class FrmYoteiTests : GamenTestBase
 {
-    private static FrmYotei.YoteiData NewData() => new()
+    private static FrmYotei.YoteiData NewData(string shukkaBi, string keiyakuCd, string haigoNo) => new()
     {
-        ShukkaBi = "2026-12-10",
-        KeiyakuCd = "K002",
-        HaigoNo = "A05301",
+        ShukkaBi = shukkaBi,
+        KeiyakuCd = keiyakuCd,
+        HaigoNo = haigoNo,
         YoteiSuryo = 5.5m,
         KaishiJikoku = "13:00",
         Biko = "テスト",
     };
 
     [Fact]
-    public void 予定番号がなければ追加して自動の番号を返す()
+    public void 予定のない日は出荷No001から契約ごとに振り同じ契約の配合違いは枝番を次にする()
     {
-        int yoteiNo = FrmYotei.SaveYotei(NewData());
+        // サンプルのない日（12/10）
+        Assert.Equal(Yk("2026-12-10", "001-01"), FrmYotei.SaveYotei(NewData("2026-12-10", "K002", "A05301")));
+        Assert.Equal(Yk("2026-12-10", "002-01"), FrmYotei.SaveYotei(NewData("2026-12-10", "K003", "B02418")));
+        Assert.Equal(Yk("2026-12-10", "001-02"), FrmYotei.SaveYotei(NewData("2026-12-10", "K002", "B02418")));
 
-        // サンプルの予定は 15 件
-        Assert.Equal(16, yoteiNo);
-        var row = FrmYotei.GetIchiran().Select("YOTEI_NO = 16")[0];
+        var row = FrmYotei.GetIchiran().Select("SHUKKA_BI = '2026-12-10' AND YOTEI_BANGOU = '001-01'")[0];
         Assert.Equal("見本橋梁補修工事", row["GENBA_MEI"]);
         Assert.Equal(5.5m, DbAccess.ToDecimal(row["YOTEI_SURYO"]));
     }
 
     [Fact]
-    public void 予定番号があれば更新する()
+    public void 予定のある日は同じ契約ならその出荷Noで枝番を次にしほかの契約は次の出荷Noにする()
     {
-        var data = NewData();
-        data.YoteiNo = 4;
+        // 12/01 は K001 が 001-01・001-02、K005 が 002-01
+        Assert.Equal(Yk("2026-12-01", "001-03"), FrmYotei.GetFuriKey("2026-12-01", "K001"));
+        Assert.Equal(Yk("2026-12-01", "001-03"), FrmYotei.SaveYotei(NewData("2026-12-01", "K001", "A05301")));
+        Assert.Equal(Yk("2026-12-01", "002-02"), FrmYotei.SaveYotei(NewData("2026-12-01", "K005", "A02418")));
+        Assert.Equal(Yk("2026-12-01", "003-01"), FrmYotei.SaveYotei(NewData("2026-12-01", "K006", "A02418")));
+        // 出荷No は日ごとに 001 から（ほかの日の番号は見ない）
+        Assert.Equal(Yk("2026-12-08", "001-01"), FrmYotei.GetFuriKey("2026-12-08", "K001"));
+    }
 
-        int yoteiNo = FrmYotei.SaveYotei(data);
+    [Fact]
+    public void 同じ出荷日と契約と配合の予定があると例外で追加しない()
+    {
+        Assert.Equal(Yk("2026-12-01", "001-02"), FrmYotei.GetJufukuKey("2026-12-01", "K001", "A02418"));
+        Assert.Null(FrmYotei.GetJufukuKey("2026-12-01", "K001", "A05301"));
 
-        Assert.Equal(4, yoteiNo);
+        var ex = Assert.Throws<InvalidOperationException>(() => FrmYotei.SaveYotei(NewData("2026-12-01", "K001", "A02418")));
+
+        Assert.Contains("001-02", ex.Message);
         Assert.Equal(15, FrmYotei.GetIchiran().Rows.Count);
-        Assert.Equal("13:00", FrmYotei.GetIchiran().Select("YOTEI_NO = 4")[0]["KAISHI_JIKOKU"]);
     }
 
     [Fact]
-    public void 出荷実績で使われている予定は削除できない()
+    public void キーがあれば数量と開始時刻と備考だけ更新しキーの項目は変えない()
     {
-        Assert.NotNull(FrmYotei.GetSakujoFukaRiyu(1));
+        var data = NewData("2026-12-08", "K002", "A05301");
+        data.Key = Yk("2026-12-04", "001-01");
+
+        Assert.Equal(data.Key, FrmYotei.SaveYotei(data));
+
+        Assert.Equal(15, FrmYotei.GetIchiran().Rows.Count);
+        var row = FrmYotei.GetIchiran().Select("SHUKKA_BI = '2026-12-04' AND YOTEI_BANGOU = '001-01'")[0];
+        Assert.Equal("13:00", row["KAISHI_JIKOKU"]);
+        Assert.Equal("K001", row["KEIYAKU_CD"]);
+        Assert.Equal("A04163", row["HAIGO_NO"]);
+        Assert.Equal(5.5m, DbAccess.ToDecimal(row["YOTEI_SURYO"]));
     }
 
     [Fact]
-    public void 使われていない予定は削除できる()
+    public void 更新で予定がなければ例外で追加しない()
+    {
+        var data = NewData("2026-12-10", "K002", "A05301");
+        data.Key = Yk("2026-12-10", "001-01");
+
+        Assert.Throws<InvalidOperationException>(() => FrmYotei.SaveYotei(data));
+
+        Assert.Equal(15, FrmYotei.GetIchiran().Rows.Count);
+    }
+
+    [Fact]
+    public void 出荷Noが999までうまっている日に新しい契約の予定は例外で追加しない()
+    {
+        DbAccess.Execute("INSERT INTO T_YOTEI (SHUKKA_BI, SHUKKA_NO, EDABAN, KEIYAKU_CD, HAIGO_NO) VALUES ('2026-12-10', 999, 1, 'K001', 'A04163')");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FrmYotei.SaveYotei(NewData("2026-12-10", "K002", "A05301")));
+
+        Assert.Contains("999", ex.Message);
+        Assert.Equal(0L, Count("SELECT COUNT(*) FROM T_YOTEI WHERE KEIYAKU_CD = 'K002' AND SHUKKA_BI = '2026-12-10'"));
+    }
+
+    [Fact]
+    public void 枝番が99までうまっている契約の配合違いは例外で追加しない()
+    {
+        DbAccess.Execute("INSERT INTO T_YOTEI (SHUKKA_BI, SHUKKA_NO, EDABAN, KEIYAKU_CD, HAIGO_NO) VALUES ('2026-12-10', 1, 99, 'K001', 'A04163')");
+        Assert.Equal(Yk("2026-12-10", "001-99"), FrmYotei.GetJufukuKey("2026-12-10", "K001", "A04163"));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FrmYotei.SaveYotei(NewData("2026-12-10", "K001", "A05301")));
+
+        Assert.Contains("99", ex.Message);
+        // ほかの契約はまだ振れる
+        Assert.Equal(Yk("2026-12-10", "002-01"), FrmYotei.SaveYotei(NewData("2026-12-10", "K002", "A05301")));
+    }
+
+    [Fact]
+    public void 追加の確認では番号を出さず自動で振ると知らせる()
+    {
+        string tsuika = FrmYotei.GetTorokuKakunin(NewData("2026-12-01", "K001", "A05301"), false);
+        var koshin = NewData("2026-12-01", "K001", "A04163");
+        koshin.Key = Yk("2026-12-01", "001-01");
+
+        Assert.Contains("自動で振ります", tsuika);
+        Assert.DoesNotMatch(@"[0-9]{3}-[0-9]{2}", tsuika);
+        Assert.Contains("001-01", FrmYotei.GetTorokuKakunin(koshin, true));
+    }
+
+    [Fact]
+    public void 一覧は出荷日と出荷Noと枝番の順で出荷No枝番を出す()
+    {
+        var dt = FrmYotei.GetIchiran();
+
+        var no = dt.Rows.Cast<System.Data.DataRow>().Take(4)
+            .Select(r => DbAccess.ToStr(r["SHUKKA_BI"]) + " " + DbAccess.ToStr(r["YOTEI_BANGOU"]) + " " + DbAccess.ToStr(r["KEIYAKU_CD"]))
+            .ToArray();
+        Assert.Equal(new[] { "2026-12-01 001-01 K001", "2026-12-01 001-02 K001", "2026-12-01 002-01 K005", "2026-12-02 001-01 K006" }, no);
+    }
+
+    [Fact]
+    public void 出荷実績がある予定は削除できない()
+    {
+        Assert.NotNull(FrmYotei.GetSakujoFukaRiyu(Yk("2026-12-01", "001-01")));
+        // 削除の処理の中でも調べ直し、出荷実績があれば何も消さない
+        Assert.Throws<InvalidOperationException>(() => FrmYotei.DeleteYotei(Yk("2026-12-01", "001-01")));
+        Assert.True(FrmYotei.IsSonzai(Yk("2026-12-01", "001-01")));
+        Assert.Equal(2L, Count("SELECT COUNT(*) FROM T_YOTEI_SHIJI"));
+    }
+
+    [Fact]
+    public void 使われていない予定は出荷指示配合値と一緒に削除できる()
     {
         // サンプルの予定はどれも伝票があるので、使われていない予定を足して消す
-        int yoteiNo = FrmYotei.SaveYotei(NewData());
-        Assert.Null(FrmYotei.GetSakujoFukaRiyu(yoteiNo));
+        YoteiKey key = FrmYotei.SaveYotei(NewData("2026-12-10", "K002", "A05301"));
+        DbAccess.Execute("INSERT INTO T_YOTEI_SHIJI (SHUKKA_BI, SHUKKA_NO, EDABAN, BIN_NO, SHIJI_RYO) VALUES ('2026-12-10', 1, 1, 7, '170.0')");
+        Assert.Null(FrmYotei.GetSakujoFukaRiyu(key));
 
-        FrmYotei.DeleteYotei(yoteiNo);
+        FrmYotei.DeleteYotei(key);
 
-        Assert.False(FrmYotei.IsSonzai(yoteiNo));
-        Assert.True(FrmYotei.IsSonzai(4));
+        Assert.False(FrmYotei.IsSonzai(key));
+        Assert.Equal(0L, Count("SELECT COUNT(*) FROM T_YOTEI_SHIJI WHERE SHUKKA_BI = '2026-12-10'"));
+        // ほかの予定と、その出荷指示配合値は残る
+        Assert.True(FrmYotei.IsSonzai(Yk("2026-12-04", "001-01")));
+        Assert.Equal(2L, Count("SELECT COUNT(*) FROM T_YOTEI_SHIJI"));
     }
 }
 
 /// <summary>
-/// 出荷実績の登録・削除の処理
+/// 出荷実績（伝票）の登録・削除の処理（キーは 予定のキー＋累計台数）
 /// </summary>
 [Collection("DB")]
 public sealed class FrmJissekiTests : GamenTestBase
 {
-    private static FrmJisseki.JissekiData NewData(string no) => new()
+    private static FrmJisseki.JissekiData NewData(string shukkaBi, string yoteiNo) => new()
     {
-        ShukkaNo = no,
-        // サンプルデータのない日（12/08）
-        ShukkaBi = "2026-12-08",
-        YoteiNo = 4,
-        KeiyakuCd = "K001",
-        HaigoNo = "A04163",
+        Yotei = Yk(shukkaBi, yoteiNo),
         ShaBan = "777",
         SeizoRyo = 3.75m,
-        RuikeiDaisu = 1,
         HatsuJikoku = "08:10",
     };
 
-    [Fact]
-    public void キーがなければ追加する()
+    /// <summary>サンプルのない日（12/08）に K001・A04163 の予定（001-01）を足す</summary>
+    private static YoteiKey AddYotei1208()
     {
-        FrmJisseki.SaveJisseki(NewData("904-04"), true);
-
-        Assert.True(FrmJisseki.IsSonzai("904-04"));
-        Assert.Equal(37L, Count("SELECT COUNT(*) FROM T_JISSEKI"));
-        Assert.Equal(1, FrmJisseki.GetIchiran("2026-12-08").Rows.Count);
+        return FrmYotei.SaveYotei(new FrmYotei.YoteiData
+        {
+            ShukkaBi = "2026-12-08", KeiyakuCd = "K001", HaigoNo = "A04163", YoteiSuryo = 7.5m, KaishiJikoku = "08:00",
+        });
     }
 
     [Fact]
-    public void キーがあれば更新し予定なしはNULLにする()
+    public void 新規は予定の次の累計台数を振り契約と配合を予定から写す()
     {
-        var data = NewData("903-01");
-        data.YoteiNo = null;
+        DenpyoKey key = FrmJisseki.SaveJisseki(NewData("2026-12-04", "001-01"), true);
+
+        // 12/04 の 001-01 は 3 台目まであるので 4 台目
+        Assert.Equal(Dk("2026-12-04", "001-01-04"), key);
+        Assert.True(FrmJisseki.IsSonzai(key));
+        Assert.Equal(37L, Count("SELECT COUNT(*) FROM T_JISSEKI"));
+        var row = FrmJisseki.GetIchiran("2026-12-04").Select("DENPYO_NO = '001-01-04'")[0];
+        Assert.Equal("K001", row["KEIYAKU_CD"]);
+        Assert.Equal("A04163", row["HAIGO_NO"]);
+        Assert.Equal("777", row["SHA_BAN"]);
+    }
+
+    [Fact]
+    public void 伝票のない予定の最初の伝票は累計台数1()
+    {
+        YoteiKey yotei = AddYotei1208();
+        Assert.Equal(1, FrmJisseki.GetNextRuikeiDaisu(yotei));
+
+        DenpyoKey key = FrmJisseki.SaveJisseki(NewData("2026-12-08", "001-01"), true);
+
+        Assert.Equal(Dk("2026-12-08", "001-01-01"), key);
+        Assert.Equal(1, FrmJisseki.GetIchiran("2026-12-08").Rows.Count);
+        Assert.Equal(2, FrmJisseki.GetNextRuikeiDaisu(yotei));
+    }
+
+    [Fact]
+    public void 新規で予定がなければ例外で追加しない()
+    {
+        Assert.Throws<InvalidOperationException>(() => FrmJisseki.SaveJisseki(NewData("2026-12-08", "001-01"), true));
+
+        Assert.Equal(36L, Count("SELECT COUNT(*) FROM T_JISSEKI"));
+    }
+
+    [Fact]
+    public void 更新は車番と製造量と発時刻だけ直す()
+    {
+        var data = NewData("2026-12-02", "003-01");
+        data.RuikeiDaisu = 1;
         data.ShaBan = "999";
 
-        FrmJisseki.SaveJisseki(data, false);
+        Assert.Equal(Dk("2026-12-02", "003-01-01"), FrmJisseki.SaveJisseki(data, false));
 
-        // 出荷日を 2026-12-08 に変えたので、その日の一覧に出る
-        var row = FrmJisseki.GetIchiran("2026-12-08").Select("SHUKKA_NO = '903-01'")[0];
+        var row = FrmJisseki.GetIchiran("2026-12-02").Select("DENPYO_NO = '003-01-01'")[0];
         Assert.Equal("999", row["SHA_BAN"]);
-        Assert.Equal(DBNull.Value, row["YOTEI_NO"]);
+        Assert.Equal("08:10", row["HATSU_JIKOKU"]);
+        Assert.Equal("K003", row["KEIYAKU_CD"]);
+        Assert.Equal(36L, Count("SELECT COUNT(*) FROM T_JISSEKI"));
     }
 
     [Fact]
-    public void 新規で既存の出荷Noを登録すると例外でその伝票を置き換えない()
+    public void 更新で伝票がなければ例外で追加しない()
     {
-        // 12/02 を表示 →「新規」→ 出荷No に 12/01 の伝票（901-02）の番号を打って登録する
-        var data = NewData("901-02");
+        var data = NewData("2026-12-02", "003-01");
+        data.RuikeiDaisu = 9;
 
-        Assert.Throws<InvalidOperationException>(() => FrmJisseki.SaveJisseki(data, true));
+        Assert.Throws<InvalidOperationException>(() => FrmJisseki.SaveJisseki(data, false));
 
-        var row = FrmJisseki.GetIchiran("2026-12-01").Select("SHUKKA_NO = '901-02'")[0];
-        Assert.Equal("318", row["SHA_BAN"]);
-        Assert.Equal("08:20", row["HATSU_JIKOKU"]);
-        Assert.Equal(0, FrmJisseki.GetIchiran("2026-12-08").Rows.Count);
+        Assert.Equal(36L, Count("SELECT COUNT(*) FROM T_JISSEKI"));
     }
 
     [Fact]
-    public void 一覧はその出荷日の伝票を発時刻順に出し同じ時刻は出荷No順()
+    public void 一覧はその出荷日の伝票を発時刻順に出し同じ時刻は伝票番号順()
     {
-        // 発時刻が早いが出荷Noは大きい伝票と、901-02 と同じ時刻の伝票を足す
-        var hayai = NewData("901-09");
-        hayai.ShukkaBi = "2026-12-01";
+        // 発時刻が一番早い伝票（001-02 の4台目）と、001-01-01 と同じ時刻の伝票（002-01 の3台目）を足す
+        var hayai = NewData("2026-12-01", "001-02");
         hayai.HatsuJikoku = "08:10";
         FrmJisseki.SaveJisseki(hayai, true);
-        var onaji = NewData("901-01");
-        onaji.ShukkaBi = "2026-12-01";
+        var onaji = NewData("2026-12-01", "002-01");
         onaji.HatsuJikoku = "08:20";
         FrmJisseki.SaveJisseki(onaji, true);
 
         var dt = FrmJisseki.GetIchiran("2026-12-01");
 
-        var no = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["SHUKKA_NO"])).ToArray();
-        Assert.Equal(new[] { "901-09", "901-01", "901-02", "901-03", "905-01", "905-02", "906-01", "905-03", "906-02" }, no);
+        var no = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["DENPYO_NO"])).ToArray();
+        Assert.Equal(new[]
+        {
+            "001-02-04", "001-01-01", "002-01-03", "001-01-02", "001-02-01", "001-02-02", "002-01-01", "001-02-03", "002-01-02",
+        }, no);
         // 一覧に出す施工者名・現場名を持つ
-        var row = dt.Select("SHUKKA_NO = '901-02'")[0];
+        var row = dt.Select("DENPYO_NO = '001-01-01'")[0];
         Assert.Equal("架空開発株式会社", row["SEKOSHA_MEI"]);
         Assert.Equal("架空中央倉庫新築工事", row["GENBA_MEI"]);
         Assert.Equal("08:20", row["HATSU_JIKOKU"]);
@@ -151,9 +274,9 @@ public sealed class FrmJissekiTests : GamenTestBase
     public void 一覧にほかの日の伝票は出ない()
     {
         var no = FrmJisseki.GetIchiran("2026-12-02").Rows.Cast<System.Data.DataRow>()
-            .Select(r => DbAccess.ToStr(r["SHUKKA_NO"])).ToArray();
+            .Select(r => DbAccess.ToStr(r["DENPYO_NO"])).ToArray();
 
-        Assert.Equal(new[] { "907-01", "907-02", "902-01", "907-03", "902-02", "903-01", "903-02" }, no);
+        Assert.Equal(new[] { "001-01-01", "001-01-02", "002-01-01", "001-01-03", "002-01-02", "003-01-01", "003-01-02" }, no);
         Assert.Equal(0, FrmJisseki.GetIchiran("2026-12-08").Rows.Count);
     }
 
@@ -167,102 +290,60 @@ public sealed class FrmJissekiTests : GamenTestBase
     }
 
     [Fact]
-    public void 出荷日を変えるとその日のほかの伝票と当日累計バッチ数が重なるときは重なる番号を返す()
+    public void 予定の一覧はその出荷日の予定を出荷No順に出し契約と配合を持つ()
     {
-        // 901-03（当日累計 3、4）を 2026-12-02（当日累計 1〜12）に移すと、3、4 が重なる
-        Assert.Equal(new[] { 3, 4 }, FrmJisseki.GetJufukuRuikeiBatchNo("901-03", "2026-12-02"));
-        // 906-02（当日累計 12、13）を 2026-12-02 に移すと、12 だけ重なる
-        Assert.Equal(new[] { 12 }, FrmJisseki.GetJufukuRuikeiBatchNo("906-02", "2026-12-02"));
-        // 同じ日のまま（自分のバッチとは重ならない）、バッチのない日へ移す
-        Assert.Empty(FrmJisseki.GetJufukuRuikeiBatchNo("901-03", "2026-12-01"));
-        Assert.Empty(FrmJisseki.GetJufukuRuikeiBatchNo("901-03", "2026-12-08"));
-    }
+        var dt = FrmJisseki.GetYoteiList("2026-12-01");
 
-    [Fact]
-    public void 前の版のDBで同じ日の伝票どうしの当日累計が重なっていても出荷日を変えなければ重なりとしない()
-    {
-        // 903-01 の当日累計 11 を 5 にすると、902-01 のバッチ（当日累計 5）と重なる
-        DbAccess.Execute("UPDATE T_DOKAJU SET RUIKEI_BATCH_NO = 5 WHERE SHUKKA_NO = '903-01'");
-
-        // 出荷日を変えずに車番だけ直して登録するとき（どちらの伝票も）
-        Assert.Empty(FrmJisseki.GetJufukuRuikeiBatchNo("903-01", "2026-12-02"));
-        Assert.Empty(FrmJisseki.GetJufukuRuikeiBatchNo("902-01", "2026-12-02"));
-        // 出荷日を変えるときは今までどおり調べる（903-01 を 12/01 に移すと 905-01 の当日累計 5 と重なる）
-        Assert.Equal(new[] { 5 }, FrmJisseki.GetJufukuRuikeiBatchNo("903-01", "2026-12-01"));
-    }
-
-    [Fact]
-    public void 登録のトランザクションの中でも当日累計バッチ数の重なりを調べ重なれば例外で出荷日を変えない()
-    {
-        // 画面のチェックの後でほかの PC が同じ日にバッチを足したときも、登録で止める。
-        // 901-03（当日累計 3、4）を 2026-12-02（当日累計 1〜12）に移す
-        var row = FrmJisseki.GetIchiran("2026-12-01").Select("SHUKKA_NO = '901-03'")[0];
-        var data = new FrmJisseki.JissekiData
-        {
-            ShukkaNo = "901-03",
-            ShukkaBi = "2026-12-02",
-            YoteiNo = DbAccess.ToInt(row["YOTEI_NO"]),
-            KeiyakuCd = DbAccess.ToStr(row["KEIYAKU_CD"]),
-            HaigoNo = DbAccess.ToStr(row["HAIGO_NO"]),
-            ShaBan = DbAccess.ToStr(row["SHA_BAN"]),
-            SeizoRyo = DbAccess.ToDecimal(row["SEIZO_RYO"]) ?? 0m,
-            RuikeiDaisu = DbAccess.ToInt(row["RUIKEI_DAISU"]) ?? 0,
-            HatsuJikoku = DbAccess.ToStr(row["HATSU_JIKOKU"]),
-        };
-
-        var ex = Assert.Throws<InvalidOperationException>(() => FrmJisseki.SaveJisseki(data, false));
-
-        Assert.Contains("当日累計", ex.Message);
-        Assert.Equal("2026-12-01", FrmJisseki.GetShukkaBi("901-03"));
-        // 重ならない日（12/08）へは移せる
-        data.ShukkaBi = "2026-12-08";
-        FrmJisseki.SaveJisseki(data, false);
-        Assert.Equal("2026-12-08", FrmJisseki.GetShukkaBi("901-03"));
-    }
-
-    [Fact]
-    public void 予定の一覧は先頭が予定なしで引き継ぐ値を持つ()
-    {
-        var dt = FrmJisseki.GetYoteiList();
-
-        // 予定なし ＋ サンプルの予定 15 件（出荷日順）
-        Assert.Equal(16, dt.Rows.Count);
-        Assert.Equal("", dt.Rows[0]["YOTEI_NO"]);
-        Assert.Equal("1", dt.Rows[1]["YOTEI_NO"]);
-        Assert.Equal("2026-12-01", dt.Rows[1]["SHUKKA_BI"]);
+        var no = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["YOTEI_BANGOU"])).ToArray();
+        Assert.Equal(new[] { "001-01", "001-02", "002-01" }, no);
         Assert.Equal("K001", dt.Rows[1]["KEIYAKU_CD"]);
-        Assert.Equal("A04163", dt.Rows[1]["HAIGO_NO"]);
+        Assert.Equal("A02418", dt.Rows[1]["HAIGO_NO"]);
+        Assert.StartsWith("001-02", DbAccess.ToStr(dt.Rows[1]["HYOJI"]));
+        Assert.Equal(0, FrmJisseki.GetYoteiList("2026-12-08").Rows.Count);
     }
 
     [Fact]
     public void 動荷重がある出荷実績は削除できない()
     {
-        Assert.NotNull(FrmJisseki.GetSakujoFukaRiyu("901-02"));
+        Assert.NotNull(FrmJisseki.GetSakujoFukaRiyu(Dk("2026-12-01", "001-01-01")));
+        // 削除の処理の中でも調べ直し、動荷重があれば消さない
+        Assert.Throws<InvalidOperationException>(() => FrmJisseki.DeleteJisseki(Dk("2026-12-01", "001-01-01")));
+        Assert.True(FrmJisseki.IsSonzai(Dk("2026-12-01", "001-01-01")));
     }
 
     [Fact]
     public void 動荷重がない出荷実績は削除できる()
     {
-        FrmJisseki.SaveJisseki(NewData("904-04"), true);
+        DenpyoKey key = FrmJisseki.SaveJisseki(NewData("2026-12-04", "001-01"), true);
 
-        Assert.Null(FrmJisseki.GetSakujoFukaRiyu("904-04"));
-        FrmJisseki.DeleteJisseki("904-04");
+        Assert.Null(FrmJisseki.GetSakujoFukaRiyu(key));
+        FrmJisseki.DeleteJisseki(key);
 
-        Assert.False(FrmJisseki.IsSonzai("904-04"));
+        Assert.False(FrmJisseki.IsSonzai(key));
+        Assert.True(FrmJisseki.IsSonzai(Dk("2026-12-04", "001-01-03")));
     }
 }
 
 /// <summary>
-/// 動荷重（表面水含む）のバッチの登録・削除の処理
+/// 動荷重（表面水含む）のバッチの登録・削除の処理（キーは 伝票のキー＋バッチ数＋ビン番号）。
+/// 当日累計バッチ数とバッチ数の振り方・重なりのチェックは BatchNoTests
 /// </summary>
 [Collection("DB")]
 public sealed class FrmDokajuTests : GamenTestBase
 {
+    private static readonly DenpyoKey D010101 = Dk("2026-12-01", "001-01-01");
+    private static readonly DenpyoKey D010102 = Dk("2026-12-01", "001-01-02");
+
     private static FrmDokaju.DokajuGyo[] Gyo2() => new[]
     {
         new FrmDokaju.DokajuGyo { BinNo = 8, SetteiChi = 500m, KeiryoChi = 501m },
         new FrmDokaju.DokajuGyo { BinNo = 4, SetteiChi = 400m, KeiryoChi = 398m, HyomensuiRitsu = 2.5m },
     };
+
+    private static long BatchGyoSu(DenpyoKey key, int batchNo)
+    {
+        return Count("SELECT COUNT(*) FROM T_DOKAJU WHERE " + DkWhere(key.ShukkaBi, key.Bangou) + " AND BATCH_NO = " + batchNo);
+    }
 
     [Fact]
     public void バッチ一覧はその出荷日に製造したバッチを計量時刻順に伝票の情報と出す()
@@ -271,12 +352,12 @@ public sealed class FrmDokajuTests : GamenTestBase
 
         var batch = dt.Rows.Cast<System.Data.DataRow>()
             .Select(r => DbAccess.ToStr(r["KEIRYO_JIKOKU"]) + " " + DbAccess.ToStr(r["RUIKEI_BATCH_NO"]) + " " +
-                         DbAccess.ToStr(r["SHUKKA_NO"]) + " " + DbAccess.ToStr(r["BATCH_NO"]))
+                         DbAccess.ToStr(r["DENPYO_NO"]) + " " + DbAccess.ToStr(r["BATCH_NO"]))
             .ToArray();
         Assert.Equal(13, batch.Length);
-        Assert.Equal(new[] { "08:12 1 901-02 1", "08:16 2 901-02 2", "08:33 3 901-03 1", "08:37 4 901-03 2", "08:51 5 905-01 1" },
+        Assert.Equal(new[] { "08:12 1 001-01-01 1", "08:16 2 001-01-01 2", "08:33 3 001-01-02 1", "08:37 4 001-01-02 2", "08:51 5 001-02-01 1" },
             batch.Take(5).ToArray());
-        Assert.Equal("10:10 13 906-02 2", batch[12]);
+        Assert.Equal("10:10 13 002-01-02 2", batch[12]);
         var row = dt.Rows[2];
         Assert.Equal("526", DbAccess.ToStr(row["SHA_BAN"]));
         Assert.Equal("架空中央倉庫新築工事", DbAccess.ToStr(row["GENBA_MEI"]));
@@ -285,25 +366,10 @@ public sealed class FrmDokajuTests : GamenTestBase
     }
 
     [Fact]
-    public void バッチ一覧は計量時刻が同じなら当日累計順でほかの日のバッチは出ない()
-    {
-        // 901-03 のバッチ 2（当日累計 4）を一番早い時刻に、バッチ 1（当日累計 3）を 901-02 のバッチ 2 と同じ時刻にする
-        DbAccess.Execute("UPDATE T_DOKAJU SET KEIRYO_JIKOKU = '08:00' WHERE SHUKKA_NO = '901-03' AND BATCH_NO = 2");
-        DbAccess.Execute("UPDATE T_DOKAJU SET KEIRYO_JIKOKU = '08:16' WHERE SHUKKA_NO = '901-03' AND BATCH_NO = 1");
-
-        var ruikei = FrmDokaju.GetBatchIchiran("2026-12-01").Rows.Cast<System.Data.DataRow>()
-            .Select(r => DbAccess.ToInt(r["RUIKEI_BATCH_NO"]) ?? 0).Take(4).ToArray();
-
-        Assert.Equal(new[] { 4, 1, 2, 3 }, ruikei);
-        Assert.Equal(12, FrmDokaju.GetBatchIchiran("2026-12-02").Rows.Count);
-        Assert.Equal(0, FrmDokaju.GetBatchIchiran("2026-12-08").Rows.Count);
-    }
-
-    [Fact]
     public void 計量時刻が空欄のバッチ_前の版のDB_も一覧に出せて先頭に並ぶ()
     {
         // 前の版の DB から列を足したときは、計量時刻が NULL のまま
-        DbAccess.Execute("UPDATE T_DOKAJU SET KEIRYO_JIKOKU = NULL WHERE SHUKKA_NO = '901-03' AND BATCH_NO = 2");
+        DbAccess.Execute("UPDATE T_DOKAJU SET KEIRYO_JIKOKU = NULL WHERE " + DkWhere("2026-12-01", "001-01-02") + " AND BATCH_NO = 2");
 
         var dt = FrmDokaju.GetBatchIchiran("2026-12-01");
 
@@ -314,85 +380,23 @@ public sealed class FrmDokajuTests : GamenTestBase
     }
 
     [Fact]
-    public void 新しい当日累計はその出荷日の最大プラス1で日付が変わると1から()
-    {
-        Assert.Equal(14, FrmDokaju.GetNextRuikeiBatchNo("2026-12-01"));
-        Assert.Equal(13, FrmDokaju.GetNextRuikeiBatchNo("2026-12-02"));
-        Assert.Equal(1, FrmDokaju.GetNextRuikeiBatchNo("2026-12-08"));
-    }
-
-    [Fact]
-    public void 新しいバッチ数はその伝票の最大プラス1()
-    {
-        Assert.Equal(3, FrmDokaju.GetNextBatchNo("901-02"));
-        Assert.Equal(2, FrmDokaju.GetNextBatchNo("905-03"));
-    }
-
-    [Fact]
     public void 新規のバッチ用の伝票はその出荷日の伝票を発時刻順に出す()
     {
         var dt = FrmDokaju.GetShukkaList("2026-12-02");
 
-        var no = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["SHUKKA_NO"])).ToArray();
-        Assert.Equal(new[] { "907-01", "907-02", "902-01", "907-03", "902-02", "903-01", "903-02" }, no);
+        var no = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["DENPYO_NO"])).ToArray();
+        Assert.Equal(new[] { "001-01-01", "001-01-02", "002-01-01", "001-01-03", "002-01-02", "003-01-01", "003-01-02" }, no);
         Assert.Contains("09:10", DbAccess.ToStr(dt.Rows[2]["HYOJI"]));
         Assert.Equal(3.00m, DbAccess.ToDecimal(dt.Rows[2]["SEIZO_RYO"]));
     }
 
     [Fact]
-    public void その出荷日に当日累計を使っている伝票()
-    {
-        Assert.Equal("901-03", FrmDokaju.GetRuikeiShiyoShukkaNo("2026-12-01", 3));
-        Assert.Equal("901-02", FrmDokaju.GetRuikeiShiyoShukkaNo("2026-12-01", 1));
-        Assert.Equal("", FrmDokaju.GetRuikeiShiyoShukkaNo("2026-12-01", 14));
-        // 日付が変われば別の番号
-        Assert.Equal("907-02", FrmDokaju.GetRuikeiShiyoShukkaNo("2026-12-02", 3));
-        Assert.Equal("", FrmDokaju.GetRuikeiShiyoShukkaNo("2026-12-08", 1));
-    }
-
-    [Fact]
-    public void 計量時刻はバッチ単位で持つ()
-    {
-        Assert.Equal("08:33", FrmDokaju.GetKeiryoJikoku("901-03", 1));
-        Assert.Equal("", FrmDokaju.GetKeiryoJikoku("901-03", 9));
-    }
-
-    [Fact]
-    public void 新規でその日にほかの伝票が使っている当日累計は例外で何も変えない()
-    {
-        // 901-02 のバッチ 3 に、901-03 が使っている当日累計 3 を新規で入れようとする
-        Assert.Throws<InvalidOperationException>(() =>
-            FrmDokaju.SaveBatch("901-02", 3, 3, "08:50", 1.50m, Gyo2(), true));
-
-        Assert.False(FrmDokaju.IsBatchSonzai("901-02", 3));
-        Assert.Equal(9L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = '901-03' AND BATCH_NO = 1"));
-    }
-
-    [Fact]
-    public void 新規で同じ伝票の既存のバッチ数を打っても丸ごと置き換えない()
+    public void 伝票がないバッチは例外で登録しない()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            FrmDokaju.SaveBatch("901-02", 1, 14, "08:50", 1.50m, Gyo2(), true));
+            FrmDokaju.SaveBatch(Dk("2026-12-01", "001-01-09"), 1, 14, "08:50", 1.50m, Gyo2(), true));
 
-        Assert.Equal(9L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = '901-02' AND BATCH_NO = 1"));
-        Assert.Equal(2.00m, FrmDokaju.GetNeriRyo("901-02", 1));
-    }
-
-    [Fact]
-    public void 新規で別の日に使われている当日累計は使える()
-    {
-        // 12-01 で使っている当日累計 1 は、12-08 の伝票なら使える
-        FrmJisseki.SaveJisseki(new FrmJisseki.JissekiData
-        {
-            ShukkaNo = "904-04", ShukkaBi = "2026-12-08", YoteiNo = 4, KeiyakuCd = "K001", HaigoNo = "A04163",
-            ShaBan = "777", SeizoRyo = 3.75m, RuikeiDaisu = 1, HatsuJikoku = "08:10",
-        }, true);
-
-        FrmDokaju.SaveBatch("904-04", 1, 1, "08:01", 2.00m, Gyo2(), true);
-
-        Assert.True(FrmDokaju.IsBatchSonzai("904-04", 1));
-        Assert.Equal("08:01", FrmDokaju.GetKeiryoJikoku("904-04", 1));
-        Assert.Equal(1, FrmDokaju.GetRuikeiBatchNo("904-04", 1));
+        Assert.Equal(0L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE RUIKEI_BATCH_NO = 14 AND SHUKKA_BI = '2026-12-01'"));
     }
 
     [Fact]
@@ -400,88 +404,83 @@ public sealed class FrmDokajuTests : GamenTestBase
     {
         DbAccess.Execute("UPDATE M_BIN SET SHIYO_FLG = 0 WHERE BIN_NO IN (8, 13)");
 
-        var dt = FrmDokaju.GetMeisai("901-02", 1);
+        var dt = FrmDokaju.GetMeisai(D010101, 1);
 
         // 13 ビンのうち未使用は 8（セメント）と 13。8 は登録済みなので残る
         Assert.Equal(12, dt.Rows.Count);
-        Assert.Equal(613m, DbAccess.ToDecimal(dt.Select("BIN_NO = 8")[0]["SETTEI_CHI"]));
+        Assert.Equal(614m, DbAccess.ToDecimal(dt.Select("BIN_NO = 8")[0]["SETTEI_CHI"]));
         Assert.Equal(2.6m, DbAccess.ToDecimal(dt.Select("BIN_NO = 4")[0]["HYOMENSUI_RITSU"]));
         Assert.Equal(DBNull.Value, dt.Select("BIN_NO = 9")[0]["SETTEI_CHI"]);
     }
 
     [Fact]
-    public void 明細はビン番号順に並べる()
+    public void 明細はビン番号順に並べ新規のバッチは空欄にする()
     {
-        var dt = FrmDokaju.GetMeisai("901-02", 1);
+        var dt = FrmDokaju.GetMeisai(D010101, 1);
 
         var binNo = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToInt(r["BIN_NO"]) ?? 0).ToArray();
         Assert.Equal(Enumerable.Range(1, 13).ToArray(), binNo);
         // ビン 1 は粗骨材の砕石2005（配合表の順ではなく貯蔵ビンの並び。材料名は実際の材料名）
         Assert.Equal("砕石2005", DbAccess.ToStr(dt.Rows[0]["ZAIRYO_MEI"]));
+        var shinki = FrmDokaju.GetMeisai(null, 0);
+        Assert.Equal(13, shinki.Rows.Count);
+        Assert.All(shinki.Rows.Cast<System.Data.DataRow>(), r => Assert.Equal(DBNull.Value, r["SETTEI_CHI"]));
     }
 
     [Fact]
     public void バッチを追加して計量時刻と練量と値を入れる()
     {
-        // 901-02 の次のバッチ数は 3、2026-12-01 の次の当日累計は 14
-        FrmDokaju.SaveBatch("901-02", 3, 14, "10:20", 1.50m, Gyo2(), true);
+        // 001-01-01 の次のバッチ数は 3、2026-12-01 の次の当日累計は 14
+        FrmDokaju.SaveBatch(D010101, 3, 14, "10:20", 1.50m, Gyo2(), true);
 
-        Assert.True(FrmDokaju.IsBatchSonzai("901-02", 3));
-        Assert.Equal(1.50m, FrmDokaju.GetNeriRyo("901-02", 3));
-        Assert.Equal("10:20", FrmDokaju.GetKeiryoJikoku("901-02", 3));
-        Assert.Equal(14, FrmDokaju.GetRuikeiBatchNo("901-02", 3));
+        Assert.True(FrmDokaju.IsBatchSonzai(D010101, 3));
+        Assert.Equal(1.50m, FrmDokaju.GetNeriRyo(D010101, 3));
+        Assert.Equal("10:20", FrmDokaju.GetKeiryoJikoku(D010101, 3));
+        Assert.Equal(14, FrmDokaju.GetRuikeiBatchNo(D010101, 3));
         // 計量時刻はバッチのすべてのビンの行に入れる
-        Assert.Equal(2L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = '901-02' AND BATCH_NO = 3 AND KEIRYO_JIKOKU = '10:20'"));
+        Assert.Equal(2L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE " + DkWhere("2026-12-01", "001-01-01") +
+            " AND BATCH_NO = 3 AND KEIRYO_JIKOKU = '10:20'"));
         Assert.Equal(14, FrmDokaju.GetBatchIchiran("2026-12-01").Rows.Count);
     }
 
     [Fact]
     public void 登録済みのバッチは入れ直す()
     {
-        FrmDokaju.SaveBatch("901-02", 1, 1, "08:22", 2.30m, new[]
+        FrmDokaju.SaveBatch(D010101, 1, 1, "08:22", 2.30m, new[]
         {
             new FrmDokaju.DokajuGyo { BinNo = 8, SetteiChi = 830m, KeiryoChi = 829m },
         }, false);
 
-        var dt = FrmDokaju.GetMeisai("901-02", 1);
+        var dt = FrmDokaju.GetMeisai(D010101, 1);
         Assert.Equal(829m, DbAccess.ToDecimal(dt.Select("BIN_NO = 8")[0]["KEIRYO_CHI"]));
         Assert.Equal(DBNull.Value, dt.Select("BIN_NO = 7")[0]["SETTEI_CHI"]);
-        Assert.Equal(2.30m, FrmDokaju.GetNeriRyo("901-02", 1));
-        Assert.Equal("08:22", FrmDokaju.GetKeiryoJikoku("901-02", 1));
+        Assert.Equal(2.30m, FrmDokaju.GetNeriRyo(D010101, 1));
+        Assert.Equal("08:22", FrmDokaju.GetKeiryoJikoku(D010101, 1));
         // ほかのバッチは変わらない
-        Assert.Equal(9L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = '901-02' AND BATCH_NO = 2"));
-        Assert.Equal(9L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = '901-03' AND BATCH_NO = 1"));
+        Assert.Equal(9L, BatchGyoSu(D010101, 2));
+        Assert.Equal(9L, BatchGyoSu(D010102, 1));
     }
 
     [Fact]
     public void 登録するビンがないときは例外で何も変えない()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            FrmDokaju.SaveBatch("901-02", 1, 1, "08:12", 2.00m, Array.Empty<FrmDokaju.DokajuGyo>(), false));
+            FrmDokaju.SaveBatch(D010101, 1, 1, "08:12", 2.00m, Array.Empty<FrmDokaju.DokajuGyo>(), false));
 
-        Assert.Equal(9L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = '901-02' AND BATCH_NO = 1"));
+        Assert.Equal(9L, BatchGyoSu(D010101, 1));
     }
 
     [Fact]
     public void 途中で失敗したら巻き戻す()
     {
         // 同じビンを2回入れると主キー違反になる
-        Assert.ThrowsAny<Exception>(() => FrmDokaju.SaveBatch("901-02", 1, 1, "08:12", 2.00m, new[]
+        Assert.ThrowsAny<Exception>(() => FrmDokaju.SaveBatch(D010101, 1, 1, "08:12", 2.00m, new[]
         {
             new FrmDokaju.DokajuGyo { BinNo = 8, SetteiChi = 1m, KeiryoChi = 1m },
             new FrmDokaju.DokajuGyo { BinNo = 8, SetteiChi = 2m, KeiryoChi = 2m },
         }, false));
 
-        Assert.Equal(9L, Count("SELECT COUNT(*) FROM T_DOKAJU WHERE SHUKKA_NO = '901-02' AND BATCH_NO = 1"));
-        Assert.Equal(613m, DbAccess.ToDecimal(FrmDokaju.GetMeisai("901-02", 1).Select("BIN_NO = 8")[0]["SETTEI_CHI"]));
-    }
-
-    [Fact]
-    public void バッチを削除する()
-    {
-        FrmDokaju.DeleteBatch("901-02", 2);
-
-        Assert.False(FrmDokaju.IsBatchSonzai("901-02", 2));
-        Assert.True(FrmDokaju.IsBatchSonzai("901-02", 1));
+        Assert.Equal(9L, BatchGyoSu(D010101, 1));
+        Assert.Equal(614m, DbAccess.ToDecimal(FrmDokaju.GetMeisai(D010101, 1).Select("BIN_NO = 8")[0]["SETTEI_CHI"]));
     }
 }

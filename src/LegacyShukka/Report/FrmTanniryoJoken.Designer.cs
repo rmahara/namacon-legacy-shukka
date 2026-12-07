@@ -112,7 +112,7 @@ namespace LegacyShukka.Report
             // txtShukkaNoFrom
             //
             txtShukkaNoFrom.Location = new Point(100, 52);
-            txtShukkaNoFrom.MaxLength = 20;
+            txtShukkaNoFrom.MaxLength = 9;
             txtShukkaNoFrom.Name = "txtShukkaNoFrom";
             txtShukkaNoFrom.Size = new Size(120, 19);
             txtShukkaNoFrom.TabIndex = 5;
@@ -129,7 +129,7 @@ namespace LegacyShukka.Report
             // txtShukkaNoTo
             //
             txtShukkaNoTo.Location = new Point(252, 52);
-            txtShukkaNoTo.MaxLength = 20;
+            txtShukkaNoTo.MaxLength = 9;
             txtShukkaNoTo.Name = "txtShukkaNoTo";
             txtShukkaNoTo.Size = new Size(120, 19);
             txtShukkaNoTo.TabIndex = 7;
@@ -140,9 +140,9 @@ namespace LegacyShukka.Report
             lblShukkaNoSetsumei.ForeColor = SystemColors.GrayText;
             lblShukkaNoSetsumei.Location = new Point(100, 76);
             lblShukkaNoSetsumei.Name = "lblShukkaNoSetsumei";
-            lblShukkaNoSetsumei.Size = new Size(161, 12);
+            lblShukkaNoSetsumei.Size = new Size(329, 12);
             lblShukkaNoSetsumei.TabIndex = 8;
-            lblShukkaNoSetsumei.Text = "空欄のときは条件にしません";
+            lblShukkaNoSetsumei.Text = "001、001-01、001-01-02 の形（空欄のときは条件にしません）";
             //
             // chkKijunInji
             //

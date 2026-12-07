@@ -54,8 +54,8 @@ namespace LegacyShukka.Shukka
             txtRuikeiDaisu = new TextBox();
             lblHatsuJikoku = new Label();
             txtHatsuJikoku = new TextBox();
-            lblYoteiNo = new Label();
-            cboYoteiNo = new ComboBox();
+            lblShukkaNoEdaban = new Label();
+            cboShukkaNoEdaban = new ComboBox();
             lblYoteiSetsumei = new Label();
             lblKeiyaku = new Label();
             txtKeiyakuCd = new TextBox();
@@ -127,11 +127,11 @@ namespace LegacyShukka.Shukka
             //
             // colShukkaNo
             //
-            colShukkaNo.DataPropertyName = "SHUKKA_NO";
-            colShukkaNo.HeaderText = "出荷No";
+            colShukkaNo.DataPropertyName = "DENPYO_NO";
+            colShukkaNo.HeaderText = "伝票No";
             colShukkaNo.Name = "colShukkaNo";
             colShukkaNo.ReadOnly = true;
-            colShukkaNo.Width = 60;
+            colShukkaNo.Width = 80;
             //
             // colShaBan
             //
@@ -195,7 +195,7 @@ namespace LegacyShukka.Shukka
             lblShukkaNo.Name = "lblShukkaNo";
             lblShukkaNo.Size = new Size(65, 12);
             lblShukkaNo.TabIndex = 4;
-            lblShukkaNo.Text = "出荷No（*）";
+            lblShukkaNo.Text = "伝票No";
             //
             // txtShukkaNo
             //
@@ -215,7 +215,7 @@ namespace LegacyShukka.Shukka
             lblShukkaBi.Name = "lblShukkaBi";
             lblShukkaBi.Size = new Size(65, 12);
             lblShukkaBi.TabIndex = 6;
-            lblShukkaBi.Text = "出荷日（*）";
+            lblShukkaBi.Text = "出荷日";
             //
             // txtShukkaBi
             //
@@ -276,7 +276,7 @@ namespace LegacyShukka.Shukka
             lblRuikeiDaisu.Name = "lblRuikeiDaisu";
             lblRuikeiDaisu.Size = new Size(77, 12);
             lblRuikeiDaisu.TabIndex = 12;
-            lblRuikeiDaisu.Text = "累計台数（*）";
+            lblRuikeiDaisu.Text = "累計台数";
             //
             // txtRuikeiDaisu
             //
@@ -309,26 +309,26 @@ namespace LegacyShukka.Shukka
             txtHatsuJikoku.Size = new Size(50, 19);
             txtHatsuJikoku.TabIndex = 15;
             //
-            // lblYoteiNo
+            // lblShukkaNoEdaban
             //
-            lblYoteiNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            lblYoteiNo.AutoSize = true;
-            lblYoteiNo.Location = new Point(245, 225);
-            lblYoteiNo.Name = "lblYoteiNo";
-            lblYoteiNo.Size = new Size(53, 12);
-            lblYoteiNo.TabIndex = 16;
-            lblYoteiNo.Text = "予定番号";
+            lblShukkaNoEdaban.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblShukkaNoEdaban.AutoSize = true;
+            lblShukkaNoEdaban.Location = new Point(245, 225);
+            lblShukkaNoEdaban.Name = "lblShukkaNoEdaban";
+            lblShukkaNoEdaban.Size = new Size(53, 12);
+            lblShukkaNoEdaban.TabIndex = 16;
+            lblShukkaNoEdaban.Text = "予定（*）";
             //
-            // cboYoteiNo
+            // cboShukkaNoEdaban
             //
-            cboYoteiNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            cboYoteiNo.DropDownStyle = ComboBoxStyle.DropDownList;
-            cboYoteiNo.FormattingEnabled = true;
-            cboYoteiNo.Location = new Point(335, 222);
-            cboYoteiNo.Name = "cboYoteiNo";
-            cboYoteiNo.Size = new Size(260, 20);
-            cboYoteiNo.TabIndex = 17;
-            cboYoteiNo.SelectionChangeCommitted += cboYoteiNo_SelectionChangeCommitted;
+            cboShukkaNoEdaban.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            cboShukkaNoEdaban.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboShukkaNoEdaban.FormattingEnabled = true;
+            cboShukkaNoEdaban.Location = new Point(335, 222);
+            cboShukkaNoEdaban.Name = "cboShukkaNoEdaban";
+            cboShukkaNoEdaban.Size = new Size(260, 20);
+            cboShukkaNoEdaban.TabIndex = 17;
+            cboShukkaNoEdaban.SelectionChangeCommitted += cboShukkaNoEdaban_SelectionChangeCommitted;
             //
             // lblYoteiSetsumei
             //
@@ -336,9 +336,9 @@ namespace LegacyShukka.Shukka
             lblYoteiSetsumei.AutoSize = true;
             lblYoteiSetsumei.Location = new Point(335, 252);
             lblYoteiSetsumei.Name = "lblYoteiSetsumei";
-            lblYoteiSetsumei.Size = new Size(221, 12);
+            lblYoteiSetsumei.Size = new Size(209, 12);
             lblYoteiSetsumei.TabIndex = 18;
-            lblYoteiSetsumei.Text = "（選ぶと出荷日・契約・配合を引き継ぎます）";
+            lblYoteiSetsumei.Text = "（出荷日の予定から選び、契約・配合も予定のもの）";
             //
             // lblKeiyaku
             //
@@ -348,7 +348,7 @@ namespace LegacyShukka.Shukka
             lblKeiyaku.Name = "lblKeiyaku";
             lblKeiyaku.Size = new Size(77, 12);
             lblKeiyaku.TabIndex = 19;
-            lblKeiyaku.Text = "契約コード（*）";
+            lblKeiyaku.Text = "契約コード";
             //
             // txtKeiyakuCd
             //
@@ -378,7 +378,7 @@ namespace LegacyShukka.Shukka
             lblHaigo.Name = "lblHaigo";
             lblHaigo.Size = new Size(77, 12);
             lblHaigo.TabIndex = 22;
-            lblHaigo.Text = "配合番号（*）";
+            lblHaigo.Text = "配合番号";
             //
             // txtHaigoNo
             //
@@ -472,8 +472,8 @@ namespace LegacyShukka.Shukka
             Controls.Add(txtKeiyakuCd);
             Controls.Add(lblKeiyaku);
             Controls.Add(lblYoteiSetsumei);
-            Controls.Add(cboYoteiNo);
-            Controls.Add(lblYoteiNo);
+            Controls.Add(cboShukkaNoEdaban);
+            Controls.Add(lblShukkaNoEdaban);
             Controls.Add(txtHatsuJikoku);
             Controls.Add(lblHatsuJikoku);
             Controls.Add(txtRuikeiDaisu);
@@ -528,8 +528,8 @@ namespace LegacyShukka.Shukka
         private TextBox txtRuikeiDaisu;
         private Label lblHatsuJikoku;
         private TextBox txtHatsuJikoku;
-        private Label lblYoteiNo;
-        private ComboBox cboYoteiNo;
+        private Label lblShukkaNoEdaban;
+        private ComboBox cboShukkaNoEdaban;
         private Label lblYoteiSetsumei;
         private Label lblKeiyaku;
         private TextBox txtKeiyakuCd;

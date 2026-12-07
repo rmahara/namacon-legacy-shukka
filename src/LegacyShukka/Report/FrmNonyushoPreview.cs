@@ -22,27 +22,27 @@ namespace LegacyShukka.Report
             ("200%", 2d),
         };
 
-        private readonly string _shukkaNo;
+        private readonly DenpyoKey _key;
         private NonyushoPrint? _print;
 
         /// <summary>
         /// デザイナー用（対象なし）
         /// </summary>
         public FrmNonyushoPreview()
-            : this("")
+            : this(new DenpyoKey("", 0, 0, 0))
         {
         }
 
         /// <summary>
         /// 対象の伝票を指定して開く
         /// </summary>
-        /// <param name="shukkaNo">出荷No</param>
-        public FrmNonyushoPreview(string shukkaNo)
+        /// <param name="key">伝票のキー</param>
+        public FrmNonyushoPreview(DenpyoKey key)
         {
             InitializeComponent();
             // 画面のフォント（GamenFont.FONT_SIZE）にして、作業領域に収める
             GamenFont.Tekiyo(this);
-            _shukkaNo = shukkaNo ?? "";
+            _key = key ?? new DenpyoKey("", 0, 0, 0);
 
             cmbBairitsu.Items.AddRange(BAIRITSU_LIST.Select(b => (object)b.Mei).ToArray());
             cmbBairitsu.SelectedIndex = 0;
@@ -58,7 +58,7 @@ namespace LegacyShukka.Report
             try
             {
                 // データは先に組み立てておく（プレビューの描画中に DB の例外を出さないため）
-                _print = new NonyushoPrint(NonyushoData.Sakusei(_shukkaNo));
+                _print = new NonyushoPrint(NonyushoData.Sakusei(_key));
                 ppcPreview.Document = _print.Document;
                 HyojiButton();
             }
@@ -141,7 +141,7 @@ namespace LegacyShukka.Report
             }
             using var dlg = new SaveFileDialog
             {
-                FileName = NonyushoPrint.GetPdfFileMei(_shukkaNo),
+                FileName = NonyushoPrint.GetPdfFileMei(_key),
                 Filter = "PDF ファイル (*.pdf)|*.pdf",
                 DefaultExt = "pdf",
                 AddExtension = true,

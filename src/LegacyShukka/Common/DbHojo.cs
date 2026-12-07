@@ -14,7 +14,19 @@ public static class DbHojo
     /// <param name="prms">パラメータ</param>
     public static long Count(string sql, params SqliteParameter[] prms)
     {
-        object? value = DbAccess.Scalar(sql, prms);
+        return ToKensu(DbAccess.Scalar(sql, prms));
+    }
+
+    /// <summary>
+    /// SELECT COUNT(*) ～ を実行して件数を返す（トランザクションの中で調べる版）
+    /// </summary>
+    public static long Count(SqliteConnection cn, SqliteTransaction? tran, string sql, params SqliteParameter[] prms)
+    {
+        return ToKensu(DbAccess.Scalar(cn, tran, sql, prms));
+    }
+
+    private static long ToKensu(object? value)
+    {
         if (value == null || value == DBNull.Value)
         {
             return 0;
@@ -35,11 +47,6 @@ public static class DbHojo
     /// </summary>
     public static bool Exists(SqliteConnection cn, SqliteTransaction tran, string sql, params SqliteParameter[] prms)
     {
-        object? value = DbAccess.Scalar(cn, tran, sql, prms);
-        if (value == null || value == DBNull.Value)
-        {
-            return false;
-        }
-        return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) > 0;
+        return Count(cn, tran, sql, prms) > 0;
     }
 }

@@ -7,6 +7,8 @@ using LegacyShukka.Common;
 using LegacyShukka.Report;
 using LegacyShukka.Shukka;
 
+using static LegacyShukka.Tests.TestData;
+
 namespace LegacyShukka.Tests;
 
 /// <summary>
@@ -18,7 +20,7 @@ public sealed class NonyushoDataTests : GamenTestBase
     [Fact]
     public void 宛先は施工者名に殿を付ける()
     {
-        var data = NonyushoData.Sakusei("901-02");
+        var data = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01"));
 
         Assert.Equal("架空開発株式会社 殿", data.Atesaki);
     }
@@ -26,9 +28,9 @@ public sealed class NonyushoDataTests : GamenTestBase
     [Fact]
     public void 伝票と設定の値を印字する文字列にする()
     {
-        var data = NonyushoData.Sakusei("901-02");
+        var data = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01"));
 
-        Assert.Equal("901-02", data.ShukkaNo);
+        Assert.Equal("001-01-01", data.ShukkaNo);
         Assert.Equal("2026年12月1日", data.NonyuBi);
         Assert.Equal("架空生コンクリート株式会社", data.KaishaMei);
         Assert.Equal("架空工場", data.KojoMei);
@@ -43,7 +45,7 @@ public sealed class NonyushoDataTests : GamenTestBase
     [Fact]
     public void 呼び方は種類の記号と強度とスランプと寸法とセメントの記号に分ける()
     {
-        var data = NonyushoData.Sakusei("901-02");
+        var data = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01"));
 
         Assert.Equal("普通", data.YobikataKigo);
         Assert.Equal("21", data.YobiKyodo);
@@ -57,59 +59,36 @@ public sealed class NonyushoDataTests : GamenTestBase
     {
         DbAccess.Execute("UPDATE M_HAIGO SET BIKO = '夏期配合' WHERE HAIGO_NO = 'A04163'");
 
-        var data = NonyushoData.Sakusei("901-02");
+        var data = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01"));
 
         Assert.Equal(new[] { "配合の種別: 標準配合", "夏期配合" }, data.Biko);
     }
 
     [Theory]
-    [InlineData("901-02", "3.75")]
-    [InlineData("901-03", "7.25")]
-    [InlineData("902-01", "3.00")]
-    [InlineData("903-01", "2.00")]
-    public void 累計は同じ日の同じ契約の伝票をこの伝票まで足す(string shukkaNo, string kitai)
+    [InlineData("2026-12-01", "001-01-02", "7.25")]
+    [InlineData("2026-12-01", "001-02-01", "4.00")]
+    [InlineData("2026-12-02", "003-01-01", "2.00")]
+    public void 累計は同じ予定の伝票をこの伝票まで足す(string shukkaBi, string denpyoNo, string kitai)
     {
-        // 902-01（K002）と 903-01（K003）は同じ日だが契約が違うので足さない
-        Assert.Equal(kitai, NonyushoData.Sakusei(shukkaNo).Ruikei);
+        // 12/01 の 001-01（A04163）と 001-02（A02418）は同じ契約だが配合が違う予定なので足さない。
+        // 12/02 の 002-01（K002）と 003-01（K003）は契約が違うので足さない
+        Assert.Equal(kitai, NonyushoData.Sakusei(Dk(shukkaBi, denpyoNo)).Ruikei);
     }
 
     [Fact]
-    public void 累計は出荷No順ではなく発時刻順に足す()
-    {
-        // 出荷No は小さいが発時刻が遅い伝票（同じ日・同じ契約）
-        DbAccess.Execute(
-            "INSERT INTO T_JISSEKI (SHUKKA_NO, SHUKKA_BI, KEIYAKU_CD, HAIGO_NO, SHA_BAN, SEIZO_RYO, RUIKEI_DAISU, HATSU_JIKOKU) " +
-            "VALUES ('901-01', '2026-12-01', 'K001', 'A04163', '101', 1.00, 3, '09:00')");
-
-        Assert.Equal("3.75", NonyushoData.Sakusei("901-02").Ruikei);
-        Assert.Equal("7.25", NonyushoData.Sakusei("901-03").Ruikei);
-        Assert.Equal("8.25", NonyushoData.Sakusei("901-01").Ruikei);
-    }
-
-    [Fact]
-    public void 累計は別の日の同じ契約を足さない()
+    public void 累計は別の日の同じ出荷No枝番の予定を足さない()
     {
         DbAccess.Execute(
-            "INSERT INTO T_JISSEKI (SHUKKA_NO, SHUKKA_BI, KEIYAKU_CD, HAIGO_NO, SHA_BAN, SEIZO_RYO, RUIKEI_DAISU, HATSU_JIKOKU) " +
-            "VALUES ('900-01', '2026-11-30', 'K001', 'A04163', '101', 5.00, 1, '07:00')");
+            "INSERT INTO T_JISSEKI (SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU, KEIYAKU_CD, HAIGO_NO, SHA_BAN, SEIZO_RYO, HATSU_JIKOKU) " +
+            "VALUES ('2026-11-30', 1, 1, 1, 'K001', 'A04163', '101', '5.00', '07:00')");
 
-        Assert.Equal("3.75", NonyushoData.Sakusei("901-02").Ruikei);
-    }
-
-    [Fact]
-    public void 細骨材率は配合の値を小数1桁で出し空欄なら空欄()
-    {
-        Assert.Equal("47.0", NonyushoData.Sakusei("901-02").SaikotsuzaiRitsu);
-
-        DbAccess.Execute("UPDATE M_HAIGO SET SAIKOTSUZAI_RITSU = NULL WHERE HAIGO_NO = 'A04163'");
-
-        Assert.Equal("", NonyushoData.Sakusei("901-02").SaikotsuzaiRitsu);
+        Assert.Equal("3.75", NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")).Ruikei);
     }
 
     [Fact]
     public void 配合表は配合計画値を材料区分の列に出す()
     {
-        var data = NonyushoData.Sakusei("901-02");
+        var data = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01"));
 
         Assert.Equal(13, data.HaigoRetsu.Count);
         Assert.Equal(
@@ -124,9 +103,9 @@ public sealed class NonyushoDataTests : GamenTestBase
     public void 水セメント比と水結合材比は配合計画値から出す()
     {
         // A04163: 水 172 ÷ セメント 302 × 100 = 56.95… → 57.0。混和材がないので水結合材比は空欄
-        var a = NonyushoData.Sakusei("901-02");
+        var a = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01"));
         // B02418: 水 175 ÷ セメント 380 × 100 = 46.05… → 46.1。水 175 ÷（380 ＋ 混和材 30）× 100 = 42.68… → 42.7
-        var b = NonyushoData.Sakusei("903-01");
+        var b = NonyushoData.Sakusei(Dk("2026-12-02", "003-01-01"));
 
         Assert.Equal("57.0", a.MizuCementHi);
         Assert.Equal("", a.MizuKetsugozaiHi);
@@ -138,7 +117,7 @@ public sealed class NonyushoDataTests : GamenTestBase
     [Fact]
     public void 出荷Noがなければ例外()
     {
-        Assert.Throws<InvalidOperationException>(() => NonyushoData.Sakusei("999-99"));
+        Assert.Throws<InvalidOperationException>(() => NonyushoData.Sakusei(Dk("2026-12-01", "999-99-99")));
     }
 }
 
@@ -211,21 +190,22 @@ public sealed class NonyushoKeisanTests
     }
 
     [Fact]
-    public void 累計は発時刻順_同じ時刻は出荷No順にこの伝票まで足す()
+    public void 累計は発時刻順_同じ時刻は伝票番号順にこの伝票まで足す()
     {
+        // 001-01-03 は伝票番号は大きいが発時刻が一番早い。001-01-01 と 001-01-02 は同じ時刻
         var gyo = new[]
         {
-            new NonyushoRuikeiGyo("A-03", "09:00", 1.00m),
-            new NonyushoRuikeiGyo("A-02", "08:30", 2.00m),
-            new NonyushoRuikeiGyo("A-01", "08:30", 4.00m),
-            new NonyushoRuikeiGyo("A-04", "10:00", 8.00m),
+            new NonyushoRuikeiGyo("001-01-03", "08:00", 1.00m),
+            new NonyushoRuikeiGyo("001-01-02", "08:30", 2.00m),
+            new NonyushoRuikeiGyo("001-01-01", "08:30", 4.00m),
+            new NonyushoRuikeiGyo("001-01-04", "10:00", 8.00m),
         };
 
-        Assert.Equal(4.00m, NonyushoData.KeisanRuikei(gyo, "A-01"));
-        Assert.Equal(6.00m, NonyushoData.KeisanRuikei(gyo, "A-02"));
-        Assert.Equal(7.00m, NonyushoData.KeisanRuikei(gyo, "A-03"));
-        Assert.Equal(15.00m, NonyushoData.KeisanRuikei(gyo, "A-04"));
-        Assert.Null(NonyushoData.KeisanRuikei(gyo, "B-01"));
+        Assert.Equal(1.00m, NonyushoData.KeisanRuikei(gyo, "001-01-03"));
+        Assert.Equal(5.00m, NonyushoData.KeisanRuikei(gyo, "001-01-01"));
+        Assert.Equal(7.00m, NonyushoData.KeisanRuikei(gyo, "001-01-02"));
+        Assert.Equal(15.00m, NonyushoData.KeisanRuikei(gyo, "001-01-04"));
+        Assert.Null(NonyushoData.KeisanRuikei(gyo, "001-01-05"));
     }
 
     [Fact]
@@ -234,20 +214,20 @@ public sealed class NonyushoKeisanTests
         // ビン番号の並びが配合表の順と違うビン（細骨材はビン 21 と 20、混和材は 31 と 30、混和剤は 40 と 41）
         var bins = new List<BinJoho>
         {
-            new(10, 1, "セメント", 0, 1, true),
-            new(31, 2, "混和材B", 0, 1, true),
-            new(30, 2, "混和材A", 0, 1, true),
-            new(11, 3, "水", 0, 1, true),
-            new(21, 4, "細骨材Y", 0, 1, true),
-            new(20, 4, "細骨材X", 0, 1, true),
-            new(5, 5, "粗骨材", 0, 1, true),
-            new(41, 6, "混和剤B", 3, 4, true),
-            new(40, 6, "混和剤A", 3, 4, true),
+            new(10, 1, "セメント", 0, true),
+            new(31, 2, "混和材B", 0, true),
+            new(30, 2, "混和材A", 0, true),
+            new(11, 3, "水", 0, true),
+            new(21, 4, "細骨材Y", 0, true),
+            new(20, 4, "細骨材X", 0, true),
+            new(5, 5, "粗骨材", 0, true),
+            new(41, 6, "混和剤B", 3, true),
+            new(40, 6, "混和剤A", 3, true),
         };
         var data = NonyushoData.Kumitate(Nyuryoku(bins,
-            new HaigoTanniJoho(10, 300m, null), new HaigoTanniJoho(30, 20m, null), new HaigoTanniJoho(31, 10m, null),
-            new HaigoTanniJoho(11, 170m, null), new HaigoTanniJoho(20, 400m, null), new HaigoTanniJoho(21, 380m, null),
-            new HaigoTanniJoho(5, 900m, null), new HaigoTanniJoho(40, 3m, null), new HaigoTanniJoho(41, 2.5m, null)));
+            new HaigoTanniJoho(10, 300m), new HaigoTanniJoho(30, 20m), new HaigoTanniJoho(31, 10m),
+            new HaigoTanniJoho(11, 170m), new HaigoTanniJoho(20, 400m), new HaigoTanniJoho(21, 380m),
+            new HaigoTanniJoho(5, 900m), new HaigoTanniJoho(40, 3m), new HaigoTanniJoho(41, 2.5m)));
 
         Assert.Equal(13, data.HaigoRetsu.Count);
         Assert.Equal(("セメント", "300"), (data.HaigoRetsu[0].Midashi, data.HaigoRetsu[0].Atai));
@@ -269,7 +249,7 @@ public sealed class NonyushoKeisanTests
     public void 使用を外したビンの配合計画値は出さない()
     {
         var data = NonyushoData.Kumitate(Nyuryoku(TestData.HyojunBins(TestData.BIN_SAI3),
-            new HaigoTanniJoho(TestData.BIN_CEMENT, 302m, null), new HaigoTanniJoho(TestData.BIN_SAI3, 211m, null)));
+            new HaigoTanniJoho(TestData.BIN_CEMENT, 302m), new HaigoTanniJoho(TestData.BIN_SAI3, 211m)));
 
         Assert.Equal("302", data.HaigoRetsu[0].Atai);
         Assert.Equal("", data.HaigoRetsu[6].Atai);
@@ -318,11 +298,11 @@ public sealed class NonyushoPrintTests : GamenTestBase
     }
 
     [Theory]
-    [InlineData("901-02")]
-    [InlineData("903-01")]
-    public void 枠と文字がA5横の余白の中に収まり枠が重ならない(string shukkaNo)
+    [InlineData("2026-12-01", "001-01-01")]
+    [InlineData("2026-12-02", "003-01-01")]
+    public void 枠と文字がA5横の余白の中に収まり枠が重ならない(string shukkaBi, string denpyoNo)
     {
-        var layout = NonyushoLayout.Keisan(A5_YOKO, NonyushoData.Sakusei(shukkaNo));
+        var layout = NonyushoLayout.Keisan(A5_YOKO, NonyushoData.Sakusei(Dk(shukkaBi, denpyoNo)));
 
         Assert.True(A5_YOKO.Contains(layout.Naka));
         Assert.NotEmpty(layout.Seru);
@@ -339,11 +319,11 @@ public sealed class NonyushoPrintTests : GamenTestBase
     }
 
     [Theory]
-    [InlineData("901-02")]
-    [InlineData("903-01")]
-    public void 項目名と値が枠の幅に入る(string shukkaNo)
+    [InlineData("2026-12-01", "001-01-01")]
+    [InlineData("2026-12-02", "003-01-01")]
+    public void 項目名と値が枠の幅に入る(string shukkaBi, string denpyoNo)
     {
-        var layout = NonyushoLayout.Keisan(A5_YOKO, NonyushoData.Sakusei(shukkaNo));
+        var layout = NonyushoLayout.Keisan(A5_YOKO, NonyushoData.Sakusei(Dk(shukkaBi, denpyoNo)));
 
         Assert.All(layout.Seru.Where(s => s.Moji != ""), s =>
         {
@@ -356,12 +336,12 @@ public sealed class NonyushoPrintTests : GamenTestBase
     [Fact]
     public void 必要な項目がすべて紙面にある()
     {
-        var data = NonyushoData.Sakusei("901-03");
+        var data = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-02"));
         var moji = NonyushoLayout.Keisan(A5_YOKO, data).Seru.Select(s => s.Moji).ToList();
 
         Assert.Contains("レディーミクストコンクリート納入書", moji);
         Assert.Contains("架空開発株式会社 殿", moji);
-        Assert.Contains("901-03", moji);
+        Assert.Contains("001-01-02", moji);
         Assert.Contains("2026年12月1日", moji);
         Assert.Contains("3.50 m³", moji);
         Assert.Contains("7.25 m³", moji);
@@ -373,11 +353,11 @@ public sealed class NonyushoPrintTests : GamenTestBase
     }
 
     [Theory]
-    [InlineData("901-02")]
-    [InlineData("901-03")]
-    public void 一ページをBitmapに描ける(string shukkaNo)
+    [InlineData("2026-12-01", "001-01-01")]
+    [InlineData("2026-12-01", "001-01-02")]
+    public void 一ページをBitmapに描ける(string shukkaBi, string denpyoNo)
     {
-        using var print = new NonyushoPrint(NonyushoData.Sakusei(shukkaNo));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk(shukkaBi, denpyoNo)));
         int w = (int)(NonyushoLayout.A5_YOKO_HABA / 100f * DPI);
         int h = (int)(NonyushoLayout.A5_YOKO_TAKASA / 100f * DPI);
         using var bmp = new Bitmap(w, h);
@@ -393,14 +373,14 @@ public sealed class NonyushoPrintTests : GamenTestBase
         }
 
         Assert.True(CountKuroi(bmp) > 1000);
-        SavePng(bmp, "nonyusho-" + shukkaNo + ".png");
+        SavePng(bmp, "nonyusho-" + shukkaBi + "-" + denpyoNo + ".png");
     }
 
     [Fact]
     public void MicrosoftPrintToPDFがないPCではPDFを作らずメッセージを返す()
     {
         string path = Path.Combine(Path.GetTempPath(), "nonyusho_test_" + Guid.NewGuid().ToString("N") + ".pdf");
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         NonyushoPdfKekka kekka = print.ShutsuryokuPdf(path, new[] { "ほかのプリンター" });
 
@@ -412,7 +392,7 @@ public sealed class NonyushoPrintTests : GamenTestBase
     [Fact]
     public void 保存先が空ならPDFを作らずメッセージを返す()
     {
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         NonyushoPdfKekka kekka = print.ShutsuryokuPdf("", new[] { NonyushoPrint.PDF_PRINTER });
 
@@ -421,13 +401,13 @@ public sealed class NonyushoPrintTests : GamenTestBase
     }
 
     [Fact]
-    public void PDFの初期ファイル名は納入書_出荷No()
+    public void PDFの初期ファイル名は納入書_出荷日_伝票番号()
     {
-        Assert.Equal("納入書_901-02.pdf", NonyushoPrint.GetPdfFileMei("901-02"));
+        Assert.Equal("納入書_2026-12-01_001-01-01.pdf", NonyushoPrint.GetPdfFileMei(Dk("2026-12-01", "001-01-01")));
     }
 
     [Theory]
-    [InlineData(@"C:\work\納入書_901-02.pdf", true)]
+    [InlineData(@"C:\work\納入書_2026-12-01_001-01-01.pdf", true)]
     [InlineData(@"C:\work\X.PDF", true)]
     [InlineData(@"C:\work\x.Pdf", true)]
     [InlineData(@"C:\work\x.bat", false)]
@@ -453,7 +433,7 @@ public sealed class NonyushoPrintTests : GamenTestBase
         string path = folder.GetPath(fileMei);
         File.WriteAllText(path, "moto");
         var yobareta = new List<string>();
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         // プリンターがない PC でも、拡張子のエラーを先に返す
         NonyushoPdfKekka nashi = print.ShutsuryokuPdf(path, new[] { "ほかのプリンター" });
@@ -471,13 +451,13 @@ public sealed class NonyushoPrintTests : GamenTestBase
     }
 
     [Theory]
-    [InlineData("納入書_901-02.pdf")]
+    [InlineData("納入書_2026-12-01_001-01-01.pdf")]
     [InlineData("NONYUSHO.PDF")]
     public void 拡張子がpdfなら大文字でもPDFを書き出せる(string fileMei)
     {
         using var folder = new PdfTestFolder();
         string path = folder.GetPath(fileMei);
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         NonyushoPdfKekka kekka = print.ShutsuryokuPdf(path, new[] { NonyushoPrint.PDF_PRINTER },
             p => File.WriteAllText(p, "%PDF-atarashii"), 3000);
@@ -491,8 +471,8 @@ public sealed class NonyushoPrintTests : GamenTestBase
     public void スプーラーが書いている途中のファイルは成功にしない()
     {
         using var folder = new PdfTestFolder();
-        string path = folder.GetPath("納入書_901-02.pdf");
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        string path = folder.GetPath("納入書_2026-12-01_001-01-01.pdf");
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
         FileStream? kakichu = null;
         try
         {
@@ -516,8 +496,8 @@ public sealed class NonyushoPrintTests : GamenTestBase
     public void スプーラーが書き終わって閉じるのを待ってから成功にする()
     {
         using var folder = new PdfTestFolder();
-        string path = folder.GetPath("納入書_901-02.pdf");
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        string path = folder.GetPath("納入書_2026-12-01_001-01-01.pdf");
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
         Task? tojiru = null;
         bool isTojita = false;
 
@@ -545,9 +525,9 @@ public sealed class NonyushoPrintTests : GamenTestBase
     public void 上書きは同じフォルダの拡張子pdfの一時ファイルに出してから置き換える()
     {
         using var folder = new PdfTestFolder();
-        string path = folder.GetPath("納入書_901-02.pdf");
+        string path = folder.GetPath("納入書_2026-12-01_001-01-01.pdf");
         File.WriteAllText(path, "furui");
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
         string uketa = "";
         bool isFuruiAri = false;
 
@@ -572,9 +552,9 @@ public sealed class NonyushoPrintTests : GamenTestBase
     public void 上書きで印刷に失敗したら古いPDFを残し一時ファイルも残さない()
     {
         using var folder = new PdfTestFolder();
-        string path = folder.GetPath("納入書_901-02.pdf");
+        string path = folder.GetPath("納入書_2026-12-01_001-01-01.pdf");
         File.WriteAllText(path, "furui");
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         NonyushoPdfKekka kekka = print.ShutsuryokuPdf(path, new[] { NonyushoPrint.PDF_PRINTER }, p =>
         {
@@ -591,9 +571,9 @@ public sealed class NonyushoPrintTests : GamenTestBase
     public void 上書きでPDFができなかったら古いPDFを残す()
     {
         using var folder = new PdfTestFolder();
-        string path = folder.GetPath("納入書_901-02.pdf");
+        string path = folder.GetPath("納入書_2026-12-01_001-01-01.pdf");
         File.WriteAllText(path, "furui");
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         // 印刷から戻っても、ファイルができない
         NonyushoPdfKekka kekka = print.ShutsuryokuPdf(path, new[] { NonyushoPrint.PDF_PRINTER }, _ => { }, 600);
@@ -613,8 +593,8 @@ public sealed class NonyushoPrintTests : GamenTestBase
             return;
         }
         Directory.CreateDirectory(dir);
-        string path = Path.Combine(dir, NonyushoPrint.GetPdfFileMei("901-03"));
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-03"));
+        string path = Path.Combine(dir, NonyushoPrint.GetPdfFileMei(Dk("2026-12-01", "001-01-02")));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-02")));
 
         NonyushoPdfKekka kekka = print.ShutsuryokuPdf(path);
 
@@ -632,9 +612,9 @@ public sealed class NonyushoPrintTests : GamenTestBase
             return;
         }
         Directory.CreateDirectory(dir);
-        string path = Path.Combine(dir, "上書き_" + NonyushoPrint.GetPdfFileMei("901-02"));
+        string path = Path.Combine(dir, "上書き_" + NonyushoPrint.GetPdfFileMei(Dk("2026-12-01", "001-01-01")));
         File.WriteAllText(path, "furui");
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         // PDF ではない古いファイルへの上書き
         NonyushoPdfKekka kekka1 = print.ShutsuryokuPdf(path);
@@ -660,7 +640,7 @@ public sealed class NonyushoPrintTests : GamenTestBase
         string path = Path.Combine(dir, "x.bat");
         const string MOTO = "rem テスト用の既存ファイル（実行しない）";
         File.WriteAllText(path, MOTO);
-        using var print = new NonyushoPrint(NonyushoData.Sakusei("901-02"));
+        using var print = new NonyushoPrint(NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01")));
 
         // 入っているプリンター（Microsoft Print to PDF を含む）をそのまま使う
         NonyushoPdfKekka kekka = print.ShutsuryokuPdf(path);
@@ -750,20 +730,20 @@ public sealed class NonyushoGamenTests : GamenTestBase
     [Fact]
     public void 一覧で選んでいる伝票が納入書の対象で選んでいなければ対象なし()
     {
-        string? sentaku = "x";
-        string? shinki = "x";
+        DenpyoKey? sentaku = null;
+        DenpyoKey? shinki = Dk("2026-01-01", "009-09-09");
         StaHelper.Run(() =>
         {
             using var frm = new FrmJisseki();
             frm.ShokiHyoji();
             frm.ShowShukkaBi(new DateTime(2026, 12, 2));
-            frm.SelectShukka("903-01");
-            sentaku = frm.GetNonyushoTaishoNo();
+            StaHelper.ClickIchiranGyo(frm, "colShukkaNo", "003-01-01");
+            sentaku = frm.GetNonyushoTaishoKey();
             frm.ShowShinki();
-            shinki = frm.GetNonyushoTaishoNo();
+            shinki = frm.GetNonyushoTaishoKey();
         });
 
-        Assert.Equal("903-01", sentaku);
+        Assert.Equal(Dk("2026-12-02", "003-01-01"), sentaku);
         Assert.Null(shinki);
     }
 
@@ -775,7 +755,7 @@ public sealed class NonyushoGamenTests : GamenTestBase
         bool hasInsatsu = false;
         StaHelper.Run(() =>
         {
-            using var frm = new FrmNonyushoPreview("901-02");
+            using var frm = new FrmNonyushoPreview(Dk("2026-12-01", "001-01-01"));
             title = frm.Text;
             hasPdf = StaHelper.GetControl<Button>(frm, "btnPdf").Text == "PDF出力";
             hasInsatsu = StaHelper.GetControl<Button>(frm, "btnInsatsu").Text == "印刷";

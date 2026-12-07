@@ -7,14 +7,16 @@ namespace LegacyShukka.Report;
 /// <summary>
 /// 単位量計量印字記録の計算。
 /// ・Yomikomi: DB から1出荷分の入力（TanniryoNyuryoku）を読み込む
-/// ・Keisan: 入力から帳票の値（TanniryoKekka）を計算する（DB を使わない）
+/// ・Keisan: 入力から帳票の値（TanniryoKekka）を計算する（DB を使わない）。順算・逆算は TanniryoCalc.Junsan.cs
 /// ・Sakusei: Yomikomi と Keisan をまとめて行う
-/// 帳票の列は15列（材料13列＋細骨材計＋粗骨材計）で、並びは配合表の順の
+/// ・印字用の文字列にするのは TanniryoCalc.Inji.cs
+/// 計算の中の列は15列（材料13列＋細骨材計＋粗骨材計）で、並びは配合表の順の
 /// セメント、混和材①②、水、細骨材①②③、細骨材計、粗骨材①②③、粗骨材計、混和剤①②③。
 /// どの列に入るかは M_BIN の材料区分で決め、区分の中は配合ごとに、使うビンをビン番号の小さい順に①②③へ詰める
-/// （GetBinRetsu。ビン番号は貯蔵ビンの並びで、配合表の順とは別）
+/// （GetBinRetsu。ビン番号は貯蔵ビンの並びで、配合表の順とは別）。
+/// 帳票に出すのは使っている材料の列だけ（TanniryoKekka.HyojiRetsu）で、計の列は骨材の〔A〕〔B〕・判定を区分ごとに結合して出すのに使う
 /// </summary>
-public static class TanniryoCalc
+public static partial class TanniryoCalc
 {
     // ============================================================
     // 列の定義
@@ -29,38 +31,23 @@ public static class TanniryoCalc
     /// <summary>粗骨材計の列の位置（0 始まり）</summary>
     public const int RETSU_SOKOTSUZAI_KEI = 11;
 
-
-    /// <summary>材料区分: セメント</summary>
-    public const int KBN_CEMENT = 1;
-    /// <summary>材料区分: 混和材</summary>
-    public const int KBN_KONWAZAI = 2;
-    /// <summary>材料区分: 水</summary>
-    public const int KBN_MIZU = 3;
-    /// <summary>材料区分: 細骨材</summary>
-    public const int KBN_SAIKOTSUZAI = 4;
-    /// <summary>材料区分: 粗骨材</summary>
-    public const int KBN_SOKOTSUZAI = 5;
-    /// <summary>材料区分: 混和剤</summary>
-    public const int KBN_KONWAZAI_EKI = 6;
-
-    /// <summary>表面水率の平均の小数桁</summary>
+    /// <summary>表面水率の小数桁</summary>
     private const int HYOMENSUI_KETA = 1;
 
     /// <summary>計の列の桁が決められないときの既定値</summary>
     private const int DEFAULT_KEIRYO_KETA = 0;
-    private const int DEFAULT_TANNI_KETA = 1;
 
     /// <summary>
     /// 材料区分ごとの帳票の列の位置（0 始まり、①②③の順）。列の数がその区分のビンの数の上限
     /// </summary>
     private static readonly IReadOnlyDictionary<int, int[]> KBN_RETSU = new Dictionary<int, int[]>
     {
-        [KBN_CEMENT] = new[] { 0 },
-        [KBN_KONWAZAI] = new[] { 1, 2 },
-        [KBN_MIZU] = new[] { 3 },
-        [KBN_SAIKOTSUZAI] = new[] { 4, 5, 6 },
-        [KBN_SOKOTSUZAI] = new[] { 8, 9, 10 },
-        [KBN_KONWAZAI_EKI] = new[] { 12, 13, 14 },
+        [ZairyoKbn.CEMENT] = new[] { 0 },
+        [ZairyoKbn.KONWAZAI] = new[] { 1, 2 },
+        [ZairyoKbn.MIZU] = new[] { 3 },
+        [ZairyoKbn.SAIKOTSUZAI] = new[] { 4, 5, 6 },
+        [ZairyoKbn.SOKOTSUZAI] = new[] { 8, 9, 10 },
+        [ZairyoKbn.KONWAZAI_EKI] = new[] { 12, 13, 14 },
     };
 
     /// <summary>区分の中の順番を表す丸数字（①②③）</summary>
@@ -82,8 +69,8 @@ public static class TanniryoCalc
                 mei[retsu[i]] = ZairyoKbn.GetMei(kbn) + (retsu.Length == 1 ? "" : MARU_SUJI[i]);
             }
         }
-        mei[RETSU_SAIKOTSUZAI_KEI] = ZairyoKbn.GetMei(KBN_SAIKOTSUZAI) + "計";
-        mei[RETSU_SOKOTSUZAI_KEI] = ZairyoKbn.GetMei(KBN_SOKOTSUZAI) + "計";
+        mei[RETSU_SAIKOTSUZAI_KEI] = ZairyoKbn.GetMei(ZairyoKbn.SAIKOTSUZAI) + "計";
+        mei[RETSU_SOKOTSUZAI_KEI] = ZairyoKbn.GetMei(ZairyoKbn.SOKOTSUZAI) + "計";
         return mei;
     }
 
@@ -154,44 +141,44 @@ public static class TanniryoCalc
         }
         return new BinRetsuTaio(taio, afure);
     }
-    /// <summary>骨材（細骨材・粗骨材）の材料区分なら true</summary>
-    public static bool IsKotsuzai(int zairyoKbn)
-    {
-        return zairyoKbn == KBN_SAIKOTSUZAI || zairyoKbn == KBN_SOKOTSUZAI;
-    }
 
     // ============================================================
     // DB からの読み込み
     // ============================================================
 
     /// <summary>
-    /// 帳票に出す出荷No の一覧を出荷No 順で返す
+    /// 帳票に出す伝票の一覧を、出荷日・出荷No・枝番・累計台数の順で返す。
+    /// 出荷No の条件は伝票番号（出荷No-枝番-累計台数）の先頭で比べる（「002」なら 002-xx-xx、「002-01」なら 002-01-xx が当たる）
     /// </summary>
     /// <param name="shukkaBiFrom">出荷日（開始）yyyy-MM-dd</param>
     /// <param name="shukkaBiTo">出荷日（終了）yyyy-MM-dd</param>
-    /// <param name="shukkaNoFrom">出荷No（開始）。null・空文字なら条件にしない</param>
-    /// <param name="shukkaNoTo">出荷No（終了）。null・空文字なら条件にしない</param>
-    public static IReadOnlyList<string> GetShukkaNoList(string shukkaBiFrom, string shukkaBiTo, string? shukkaNoFrom, string? shukkaNoTo)
+    /// <param name="shukkaNoFrom">出荷No（開始。001、001-01、001-01-02 の形）。null・空文字なら条件にしない</param>
+    /// <param name="shukkaNoTo">出荷No（終了。同じ形）。null・空文字なら条件にしない</param>
+    public static IReadOnlyList<DenpyoKey> GetDenpyoList(string shukkaBiFrom, string shukkaBiTo, string? shukkaNoFrom, string? shukkaNoTo)
     {
         DataTable dt = DbAccess.Query(
-            "SELECT SHUKKA_NO FROM T_JISSEKI " +
-            "WHERE SHUKKA_BI BETWEEN @BI_FROM AND @BI_TO " +
-            "AND (@NO_FROM IS NULL OR SHUKKA_NO >= @NO_FROM) " +
-            "AND (@NO_TO IS NULL OR SHUKKA_NO <= @NO_TO) " +
-            "ORDER BY SHUKKA_NO",
+            "SELECT SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU FROM (" +
+            "  SELECT J.SHUKKA_BI, J.SHUKKA_NO, J.EDABAN, J.RUIKEI_DAISU, " + DenpyoKey.BangouSql("J") + " AS DENPYO_NO " +
+            "  FROM T_JISSEKI J WHERE J.SHUKKA_BI BETWEEN @BI_FROM AND @BI_TO) " +
+            "WHERE (@NO_FROM IS NULL OR substr(DENPYO_NO, 1, length(@NO_FROM)) >= @NO_FROM) " +
+            "AND (@NO_TO IS NULL OR substr(DENPYO_NO, 1, length(@NO_TO)) <= @NO_TO) " +
+            "ORDER BY SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU",
             DbAccess.P("@BI_FROM", shukkaBiFrom),
             DbAccess.P("@BI_TO", shukkaBiTo),
             DbAccess.P("@NO_FROM", string.IsNullOrWhiteSpace(shukkaNoFrom) ? null : shukkaNoFrom.Trim()),
             DbAccess.P("@NO_TO", string.IsNullOrWhiteSpace(shukkaNoTo) ? null : shukkaNoTo.Trim()));
-        return dt.Rows.Cast<DataRow>().Select(r => DbAccess.ToStr(r["SHUKKA_NO"])).ToList();
+        return dt.Rows.Cast<DataRow>()
+            .Select(r => new DenpyoKey(DbAccess.ToStr(r["SHUKKA_BI"]), DbAccess.ToInt(r["SHUKKA_NO"]) ?? 0,
+                DbAccess.ToInt(r["EDABAN"]) ?? 0, DbAccess.ToInt(r["RUIKEI_DAISU"]) ?? 0))
+            .ToList();
     }
 
     /// <summary>
-    /// 帳票に出す出荷No の一覧を出荷No 順で返す（日付を DateTime で渡す版）
+    /// 帳票に出す伝票の一覧（日付を DateTime で渡す版）
     /// </summary>
-    public static IReadOnlyList<string> GetShukkaNoList(DateTime shukkaBiFrom, DateTime shukkaBiTo, string? shukkaNoFrom, string? shukkaNoTo)
+    public static IReadOnlyList<DenpyoKey> GetDenpyoList(DateTime shukkaBiFrom, DateTime shukkaBiTo, string? shukkaNoFrom, string? shukkaNoTo)
     {
-        return GetShukkaNoList(
+        return GetDenpyoList(
             shukkaBiFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             shukkaBiTo.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             shukkaNoFrom,
@@ -199,52 +186,54 @@ public static class TanniryoCalc
     }
 
     /// <summary>
-    /// 1出荷分を DB から読み込んで計算する（Yomikomi → Keisan）
+    /// 1伝票分を DB から読み込んで計算する（Yomikomi → Keisan）
     /// </summary>
-    /// <param name="shukkaNo">出荷No</param>
-    /// <exception cref="InvalidOperationException">出荷No が T_JISSEKI にない</exception>
-    public static TanniryoKekka Sakusei(string shukkaNo)
+    /// <param name="key">伝票のキー</param>
+    /// <exception cref="InvalidOperationException">伝票が T_JISSEKI にない</exception>
+    public static TanniryoKekka Sakusei(DenpyoKey key)
     {
-        return Keisan(Yomikomi(shukkaNo));
+        return Keisan(Yomikomi(key));
     }
 
     /// <summary>
-    /// 1出荷分の計算の入力を DB から読み込む。
-    /// 合否判定基準と差の桁は M_SETTEI から読む
+    /// 1伝票分の計算の入力を DB から読み込む。
+    /// 出荷指示配合値は親の予定（T_YOTEI_SHIJI）から、合否判定基準と差の桁は M_SETTEI から読む
     /// </summary>
-    /// <param name="shukkaNo">出荷No</param>
-    /// <exception cref="InvalidOperationException">出荷No が T_JISSEKI にない</exception>
-    public static TanniryoNyuryoku Yomikomi(string shukkaNo)
+    /// <param name="key">伝票のキー</param>
+    /// <exception cref="InvalidOperationException">伝票が T_JISSEKI にない</exception>
+    public static TanniryoNyuryoku Yomikomi(DenpyoKey key)
     {
-        TanniryoHeader header = YomikomiHeader(shukkaNo);
+        ArgumentNullException.ThrowIfNull(key);
+        TanniryoHeader header = YomikomiHeader(key);
+        IReadOnlyDictionary<int, decimal?> shiji = YomikomiShukkaShiji(key.Yotei);
         return new TanniryoNyuryoku(
             header,
             YomikomiBin(),
-            YomikomiHaigoTanni(header.HaigoNo),
-            YomikomiDokaju(shukkaNo),
+            YomikomiHaigoTanni(header.HaigoNo).Select(h => h with { ShijiRyo = shiji.GetValueOrDefault(h.BinNo) }).ToList(),
+            YomikomiDokaju(key),
             Settei.GetHanteiKijunAll(),
             Settei.GosaInjiKeta);
     }
 
-    private static TanniryoHeader YomikomiHeader(string shukkaNo)
+    private static TanniryoHeader YomikomiHeader(DenpyoKey key)
     {
         DataTable dt = DbAccess.Query(
-            "SELECT J.SHUKKA_BI, J.SHUKKA_NO, K.SEKOSHA_MEI, K.GENBA_MEI, J.HAIGO_NO, H.YOBIKATA, " +
+            "SELECT J.SHUKKA_BI, K.SEKOSHA_MEI, K.GENBA_MEI, J.HAIGO_NO, H.YOBIKATA, " +
             "       J.SHA_BAN, J.SEIZO_RYO, J.RUIKEI_DAISU, J.HATSU_JIKOKU, H.YOSEKI_WARIMASHI " +
             "FROM T_JISSEKI J " +
             "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = J.KEIYAKU_CD " +
             "LEFT JOIN M_HAIGO H ON H.HAIGO_NO = J.HAIGO_NO " +
-            "WHERE J.SHUKKA_NO = @SHUKKA_NO",
-            DbAccess.P("@SHUKKA_NO", shukkaNo));
+            "WHERE " + DenpyoKey.Where("J"),
+            key.P());
         if (dt.Rows.Count == 0)
         {
-            throw new InvalidOperationException("出荷No " + shukkaNo + " の出荷実績がありません。");
+            throw new InvalidOperationException("出荷日 " + key.ShukkaBi + " の伝票No " + key.Bangou + " の出荷実績がありません。");
         }
 
         DataRow r = dt.Rows[0];
         return new TanniryoHeader(
             DbAccess.ToStr(r["SHUKKA_BI"]),
-            DbAccess.ToStr(r["SHUKKA_NO"]),
+            key.Yotei.Bangou,
             DbAccess.ToStr(r["SEKOSHA_MEI"]),
             DbAccess.ToStr(r["GENBA_MEI"]),
             DbAccess.ToStr(r["HAIGO_NO"]),
@@ -256,40 +245,55 @@ public static class TanniryoCalc
             DbAccess.ToDecimal(r["YOSEKI_WARIMASHI"]));
     }
 
+    /// <summary>
+    /// 出荷予定の出荷指示配合値（T_YOTEI_SHIJI）。ビン番号 → 指示値。行がないビンは配合計画値を使うので返さない
+    /// </summary>
+    /// <param name="yotei">予定のキー。null なら空</param>
+    internal static IReadOnlyDictionary<int, decimal?> YomikomiShukkaShiji(YoteiKey? yotei)
+    {
+        if (yotei == null)
+        {
+            return new Dictionary<int, decimal?>();
+        }
+        DataTable dt = DbAccess.Query(
+            "SELECT BIN_NO, SHIJI_RYO FROM T_YOTEI_SHIJI WHERE " + YoteiKey.WHERE + " AND SHIJI_RYO IS NOT NULL",
+            yotei.P());
+        return dt.Rows.Cast<DataRow>().ToDictionary(r => DbAccess.ToInt(r["BIN_NO"]) ?? 0, r => DbAccess.ToDecimal(r["SHIJI_RYO"]));
+    }
+
     internal static IReadOnlyList<BinJoho> YomikomiBin()
     {
         DataTable dt = DbAccess.Query(
-            "SELECT BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG FROM M_BIN ORDER BY BIN_NO");
+            "SELECT BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, SHIYO_FLG, BIN_KIGO FROM M_BIN ORDER BY BIN_NO");
         return dt.Rows.Cast<DataRow>()
             .Select(r => new BinJoho(
                 DbAccess.ToInt(r["BIN_NO"]) ?? 0,
                 DbAccess.ToInt(r["ZAIRYO_KBN"]) ?? 0,
                 DbAccess.ToStr(r["ZAIRYO_MEI"]),
                 DbAccess.ToInt(r["KEIRYO_KETA"]) ?? DEFAULT_KEIRYO_KETA,
-                DbAccess.ToInt(r["TANNI_KETA"]) ?? DEFAULT_TANNI_KETA,
-                DbAccess.ToInt(r["SHIYO_FLG"]) == 1))
+                DbAccess.ToInt(r["SHIYO_FLG"]) == 1,
+                DbAccess.ToStr(r["BIN_KIGO"])))
             .ToList();
     }
 
     internal static IReadOnlyList<HaigoTanniJoho> YomikomiHaigoTanni(string haigoNo)
     {
         DataTable dt = DbAccess.Query(
-            "SELECT BIN_NO, TANNI_RYO, KONGO_HIRITSU FROM M_HAIGO_TANNI WHERE HAIGO_NO = @HAIGO_NO ORDER BY BIN_NO",
+            "SELECT BIN_NO, TANNI_RYO FROM M_HAIGO_TANNI WHERE HAIGO_NO = @HAIGO_NO ORDER BY BIN_NO",
             DbAccess.P("@HAIGO_NO", haigoNo));
         return dt.Rows.Cast<DataRow>()
             .Select(r => new HaigoTanniJoho(
                 DbAccess.ToInt(r["BIN_NO"]) ?? 0,
-                DbAccess.ToDecimal(r["TANNI_RYO"]),
-                DbAccess.ToDecimal(r["KONGO_HIRITSU"])))
+                DbAccess.ToDecimal(r["TANNI_RYO"])))
             .ToList();
     }
 
-    private static IReadOnlyList<DokajuJoho> YomikomiDokaju(string shukkaNo)
+    private static IReadOnlyList<DokajuJoho> YomikomiDokaju(DenpyoKey key)
     {
         DataTable dt = DbAccess.Query(
-            "SELECT BATCH_NO, BIN_NO, NERI_RYO, SETTEI_CHI, KEIRYO_CHI, HYOMENSUI_RITSU " +
-            "FROM T_DOKAJU WHERE SHUKKA_NO = @SHUKKA_NO ORDER BY BATCH_NO, BIN_NO",
-            DbAccess.P("@SHUKKA_NO", shukkaNo));
+            "SELECT BATCH_NO, BIN_NO, NERI_RYO, SETTEI_CHI, KEIRYO_CHI, HYOMENSUI_RITSU, KEIRYO_JIKOKU " +
+            "FROM T_DOKAJU WHERE " + DenpyoKey.WHERE + " ORDER BY BATCH_NO, BIN_NO",
+            key.P());
         return dt.Rows.Cast<DataRow>()
             .Select(r => new DokajuJoho(
                 DbAccess.ToInt(r["BATCH_NO"]) ?? 0,
@@ -297,7 +301,8 @@ public static class TanniryoCalc
                 DbAccess.ToDecimal(r["NERI_RYO"]),
                 DbAccess.ToDecimal(r["SETTEI_CHI"]),
                 DbAccess.ToDecimal(r["KEIRYO_CHI"]),
-                DbAccess.ToDecimal(r["HYOMENSUI_RITSU"])))
+                DbAccess.ToDecimal(r["HYOMENSUI_RITSU"]),
+                DbAccess.ToStr(r["KEIRYO_JIKOKU"])))
             .ToList();
     }
 
@@ -326,7 +331,7 @@ public static class TanniryoCalc
         var batchNos = nyuryoku.Dokaju.Select(d => d.BatchNo).Distinct().OrderBy(n => n).ToList();
 
         var hyomensui = MakeBatchGyo(nyuryoku.Dokaju, dokaju, batchNos, binRetsu,
-            d => IsKotsuzai(retsu[binRetsu[d.BinNo]].ZairyoKbn) ? d.HyomensuiRitsu : null);
+            d => ZairyoKbn.IsKotsuzai(retsu[binRetsu[d.BinNo]].ZairyoKbn) ? d.HyomensuiRitsu : null);
         var settei = MakeBatchGyo(nyuryoku.Dokaju, dokaju, batchNos, binRetsu, d => d.SetteiChi);
         var keiryo = MakeBatchGyo(nyuryoku.Dokaju, dokaju, batchNos, binRetsu, d => d.KeiryoChi);
 
@@ -335,23 +340,29 @@ public static class TanniryoCalc
         decimal? warukazu = Warukazu(nyuryoku.Header);
         decimal?[] tanniA = TanniRyo(retsu, setteiKei, warukazu);
         decimal?[] tanniB = TanniRyo(retsu, keiryoKei, warukazu);
-        decimal?[] heikin = HyomensuiHeikin(hyomensui);
-
         var (sa, kijun, gohi) = Kyoyosa(retsu, tanniA, tanniB, nyuryoku.HanteiKijun, nyuryoku.GosaInjiKeta);
-        decimal?[] modoshiRyo = ModoshiRyo(retsu, tanniA, heikin);
-        decimal?[] modoshiGo = ModoshiGo(retsu, tanniB, modoshiRyo);
-        var (kongoHiritsu, haigoKeikaku) = HaigoTanni(retsu, binRetsu, nyuryoku.HaigoTanni);
+
+        var (keikaku, shiji) = HaigoTanni(retsu, binRetsu, nyuryoku.HaigoTanni);
+        decimal? warimashi = nyuryoku.Header.YosekiWarimashi is decimal w && w > 0m ? w : null;
+        JunsanKekka jun = Junsan(retsu, shiji, hyomensui, warimashi);
+        GyakusanKekka gyaku = Gyakusan(retsu, keiryo, hyomensui, warimashi);
 
         return new TanniryoKekka
         {
             Header = nyuryoku.Header,
             Retsu = retsu,
-            KongoHiritsu = kongoHiritsu,
-            HaigoKeikakuChi = haigoKeikaku,
+            BatchJikoku = BatchJikoku(nyuryoku.Dokaju, batchNos),
+            HaigoKeikakuChi = keikaku,
+            ShukkaShijiChi = shiji,
+            YosekiHosho = jun.YosekiHosho,
+            JunsanMarume = jun.Marume,
             HyomensuiRitsu = hyomensui,
-            HyomensuiRitsuHeikin = heikin,
+            HyomensuiHoseiChi = jun.HyomensuiHoseiChi,
+            HyomensuiHosei = jun.HyomensuiHosei,
+            YoryoHenko = jun.YoryoHenko,
+            JunsanSetteiChi = jun.SetteiChi,
+            SetteiTanni = jun.SetteiTanni,
             SetteiChi = settei,
-            SetteiKei = setteiKei,
             TanniA = tanniA,
             KeiryoChi = keiryo,
             KeiryoKei = keiryoKei,
@@ -359,12 +370,23 @@ public static class TanniryoCalc
             Sa = sa,
             HanteiKijun = kijun,
             Gohi = gohi,
-            ModoshiRyo = modoshiRyo,
-            ModoshiGo = modoshiGo,
-            GyakusanGo = modoshiGo.ToArray(),   // 逆算後は表面水戻し後と同じ値
+            GyakuYoryoHenko = gyaku.YoryoHenko,
+            GyakuHyomensuiHoseiChi = gyaku.HyomensuiHoseiChi,
+            GyakuHyomensuiHosei = gyaku.HyomensuiHosei,
+            GyakuMarume = gyaku.Marume,
+            GyakuYosekiHosho = gyaku.YosekiHosho,
+            GyakuMarume2 = gyaku.Marume2,
+            GyakusanHaigoChi = gyaku.HaigoChi,
             GosaInjiKeta = nyuryoku.GosaInjiKeta,
             Keikoku = MakeKeikoku(nyuryoku, taio),
         };
+    }
+
+    /// <summary>バッチごとの計量時刻（バッチの中で最初に入っている時刻。ないバッチは空文字）</summary>
+    private static List<string> BatchJikoku(IReadOnlyList<DokajuJoho> dokaju, List<int> batchNos)
+    {
+        return batchNos.Select(n => dokaju.Where(d => d.BatchNo == n)
+            .Select(d => d.KeiryoJikoku).FirstOrDefault(j => !string.IsNullOrEmpty(j)) ?? "").ToList();
     }
 
     /// <summary>
@@ -376,17 +398,25 @@ public static class TanniryoCalc
     }
 
     /// <summary>
-    /// 動荷重に値があるのに帳票に出さないビンの警告。区分の列に入りきらないビンと、計量ビンマスタで未使用のビン。
-    /// どちらも計・〔A〕〔B〕・判定に入らないので、プレビューを開くときに知らせる
+    /// 動荷重に値があるのに帳票に出さないビンの警告。区分の列に入りきらないビン、計量ビンマスタで未使用のビン、
+    /// 計量ビンマスタにないビン（ビンを消した後に残った動荷重など）。どれも計・〔A〕〔B〕・判定に入らないので、
+    /// プレビューを開くときに知らせる（ビンごとに1つ）
     /// </summary>
     private static List<string> MakeKeikoku(TanniryoNyuryoku nyuryoku, BinRetsuTaio taio)
     {
         var list = taio.AfureBinNo.Select(n => AfureKeikoku(nyuryoku.Bins, n)).ToList();
         var mishiyo = nyuryoku.Bins.Where(b => !b.Shiyo).Select(b => b.BinNo).ToHashSet();
-        list.AddRange(nyuryoku.Dokaju.Where(d => mishiyo.Contains(d.BinNo) && HasAtai(d))
-            .Select(d => d.BinNo).Distinct().OrderBy(n => n)
-            .Select(n => MishiyoKeikoku(nyuryoku.Bins, n)));
+        list.AddRange(AtaiBinNo(nyuryoku.Dokaju, mishiyo.Contains).Select(n => MishiyoKeikoku(nyuryoku.Bins, n)));
+        var aru = nyuryoku.Bins.Select(b => b.BinNo).ToHashSet();
+        list.AddRange(AtaiBinNo(nyuryoku.Dokaju, n => !aru.Contains(n))
+            .Select(n => "ビン " + n.ToString(CultureInfo.InvariantCulture) + " は計量ビンマスタにないため、帳票に出していません。"));
         return list;
+    }
+
+    /// <summary>動荷重に値がある行のうち、条件に合うビンの番号（重なりなし、小さい順）</summary>
+    private static IEnumerable<int> AtaiBinNo(IReadOnlyList<DokajuJoho> dokaju, Func<int, bool> joken)
+    {
+        return dokaju.Where(d => joken(d.BinNo) && HasAtai(d)).Select(d => d.BinNo).Distinct().OrderBy(n => n);
     }
 
     /// <summary>計量ビンマスタで未使用のビンの警告</summary>
@@ -417,14 +447,14 @@ public static class TanniryoCalc
         foreach (var (binNo, idx) in binRetsu)
         {
             BinJoho b = binByNo[binNo];
-            list[idx] = new TanniryoRetsuJoho(idx, binNo, b.ZairyoKbn, RETSU_MEI[idx], false, b.Shiyo, b.KeiryoKeta, b.TanniKeta);
+            list[idx] = new TanniryoRetsuJoho(idx, binNo, b.ZairyoKbn, RETSU_MEI[idx], false, b.Shiyo, b.KeiryoKeta, b.BinKigo);
         }
         for (int idx = 0; idx < RETSU_SU; idx++)
         {
-            list[idx] ??= new TanniryoRetsuJoho(idx, null, 0, RETSU_MEI[idx], false, false, DEFAULT_KEIRYO_KETA, DEFAULT_TANNI_KETA);
+            list[idx] ??= new TanniryoRetsuJoho(idx, null, 0, RETSU_MEI[idx], false, false, DEFAULT_KEIRYO_KETA);
         }
-        list[RETSU_SAIKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SAIKOTSUZAI_KEI, KBN_SAIKOTSUZAI, RETSU_MEI[RETSU_SAIKOTSUZAI_KEI], list);
-        list[RETSU_SOKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SOKOTSUZAI_KEI, KBN_SOKOTSUZAI, RETSU_MEI[RETSU_SOKOTSUZAI_KEI], list);
+        list[RETSU_SAIKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SAIKOTSUZAI_KEI, ZairyoKbn.SAIKOTSUZAI, RETSU_MEI[RETSU_SAIKOTSUZAI_KEI], list);
+        list[RETSU_SOKOTSUZAI_KEI] = MakeKeiRetsu(RETSU_SOKOTSUZAI_KEI, ZairyoKbn.SOKOTSUZAI, RETSU_MEI[RETSU_SOKOTSUZAI_KEI], list);
         return list.Select(r => r!).ToList();
     }
 
@@ -434,7 +464,7 @@ public static class TanniryoCalc
         TanniryoRetsuJoho? first = list.FirstOrDefault(r => r != null && !r.IsKei && r.Shiyo && r.ZairyoKbn == kbn);
         bool shiyo = first != null;
         return new TanniryoRetsuJoho(idx, null, kbn, midashi, true, shiyo,
-            first?.KeiryoKeta ?? DEFAULT_KEIRYO_KETA, first?.TanniKeta ?? DEFAULT_TANNI_KETA);
+            first?.KeiryoKeta ?? DEFAULT_KEIRYO_KETA);
     }
 
     /// <summary>バッチごとの行を作る（未使用のビンは空欄）</summary>
@@ -483,7 +513,7 @@ public static class TanniryoCalc
     }
 
     /// <summary>
-    /// 単位量〔A〕〔B〕＝ 丸め（合計 ÷ 製造量 ÷ 容積割増、TANNI_KETA）。
+    /// 単位量〔A〕〔B〕＝ 丸め（合計 ÷ 製造量 ÷ 容積割増、KEIRYO_KETA）。
     /// 計の列は丸めた後の各骨材の値の合計
     /// </summary>
     private static decimal?[] TanniRyo(IReadOnlyList<TanniryoRetsuJoho> retsu, decimal?[] goukei, decimal? warukazu)
@@ -493,11 +523,11 @@ public static class TanniryoCalc
         {
             if (goukei[r.Index] is decimal kei && warukazu is decimal waru)
             {
-                tanni[r.Index] = Marume.Round(kei / waru, r.TanniKeta);
+                tanni[r.Index] = Marume.Round(kei / waru, r.KeiryoKeta);
             }
         }
-        tanni[RETSU_SAIKOTSUZAI_KEI] = KubunGoukei(retsu, tanni, KBN_SAIKOTSUZAI);
-        tanni[RETSU_SOKOTSUZAI_KEI] = KubunGoukei(retsu, tanni, KBN_SOKOTSUZAI);
+        tanni[RETSU_SAIKOTSUZAI_KEI] = KubunGoukei(retsu, tanni, ZairyoKbn.SAIKOTSUZAI);
+        tanni[RETSU_SOKOTSUZAI_KEI] = KubunGoukei(retsu, tanni, ZairyoKbn.SOKOTSUZAI);
         return tanni;
     }
 
@@ -511,21 +541,6 @@ public static class TanniryoCalc
         return list.Count == 0 ? null : list.Sum();
     }
 
-    /// <summary>表面水率の平均 ＝ 丸め（バッチの表面水率の平均、小数1桁）</summary>
-    private static decimal?[] HyomensuiHeikin(IReadOnlyList<TanniryoBatchGyo> hyomensui)
-    {
-        var heikin = new decimal?[RETSU_SU];
-        for (int i = 0; i < RETSU_SU; i++)
-        {
-            var values = hyomensui.Select(g => g.Atai[i]).Where(v => v != null).Select(v => v!.Value).ToList();
-            if (values.Count > 0)
-            {
-                heikin[i] = Marume.Round(values.Sum() / values.Count, HYOMENSUI_KETA);
-            }
-        }
-        return heikin;
-    }
-
     /// <summary>差を計算する列なら true（セメント、混和材、水、混和剤の個別列と、細骨材計・粗骨材計）</summary>
     private static bool IsSaKeisanRetsu(TanniryoRetsuJoho r)
     {
@@ -533,8 +548,8 @@ public static class TanniryoCalc
         {
             return true;
         }
-        return r.ZairyoKbn == KBN_CEMENT || r.ZairyoKbn == KBN_KONWAZAI
-            || r.ZairyoKbn == KBN_MIZU || r.ZairyoKbn == KBN_KONWAZAI_EKI;
+        return r.ZairyoKbn == ZairyoKbn.CEMENT || r.ZairyoKbn == ZairyoKbn.KONWAZAI
+            || r.ZairyoKbn == ZairyoKbn.MIZU || r.ZairyoKbn == ZairyoKbn.KONWAZAI_EKI;
     }
 
     /// <summary>
@@ -567,199 +582,28 @@ public static class TanniryoCalc
     }
 
     /// <summary>
-    /// 骨材の表面水戻し量 ＝ −丸め（A − A ÷（1 ＋ 表面水率の平均 ÷ 100）、TANNI_KETA）。個別の骨材の列だけ。
-    /// 水の列は、丸めた後の各骨材の戻し量の合計の符号を逆にした値
+    /// 配合計画値と出荷指示配合値を列に並べる。出荷指示配合値は、指示がない（ShijiRyo が null の）ビンは配合計画値
     /// </summary>
-    private static decimal?[] ModoshiRyo(IReadOnlyList<TanniryoRetsuJoho> retsu, decimal?[] tanniA, decimal?[] heikin)
-    {
-        var modoshi = new decimal?[RETSU_SU];
-        foreach (TanniryoRetsuJoho r in retsu.Where(r => !r.IsKei && r.Shiyo && IsKotsuzai(r.ZairyoKbn)))
-        {
-            if (tanniA[r.Index] is decimal a && heikin[r.Index] is decimal ritsu)
-            {
-                modoshi[r.Index] = ZeroSeiki(-Marume.Round(a - a / (1m + ritsu / 100m), r.TanniKeta));
-            }
-        }
-
-        var kotsuzai = modoshi.Where(v => v != null).Select(v => v!.Value).ToList();
-        TanniryoRetsuJoho? mizu = retsu.FirstOrDefault(r => !r.IsKei && r.Shiyo && r.ZairyoKbn == KBN_MIZU);
-        if (mizu != null && kotsuzai.Count > 0)
-        {
-            modoshi[mizu.Index] = ZeroSeiki(-kotsuzai.Sum());
-        }
-        return modoshi;
-    }
-
-    /// <summary>
-    /// 表面水戻し後 ＝ 丸め（B ＋ 戻し量、TANNI_KETA）。戻し量がない列は B のまま。計の列は空欄
-    /// </summary>
-    private static decimal?[] ModoshiGo(IReadOnlyList<TanniryoRetsuJoho> retsu, decimal?[] tanniB, decimal?[] modoshiRyo)
-    {
-        var go = new decimal?[RETSU_SU];
-        foreach (TanniryoRetsuJoho r in retsu.Where(r => !r.IsKei && r.Shiyo))
-        {
-            if (tanniB[r.Index] is not decimal b)
-            {
-                continue;
-            }
-            go[r.Index] = modoshiRyo[r.Index] is decimal m ? Marume.Round(b + m, r.TanniKeta) : b;
-        }
-        return go;
-    }
-
-    /// <summary>配合計画値と混合比率（全部の材料。配合情報で入力した比率）を列に並べる</summary>
-    private static (decimal?[] KongoHiritsu, decimal?[] HaigoKeikaku) HaigoTanni(
+    private static (decimal?[] Keikaku, decimal?[] Shiji) HaigoTanni(
         IReadOnlyList<TanniryoRetsuJoho> retsu, IReadOnlyDictionary<int, int> binRetsu, IReadOnlyList<HaigoTanniJoho> haigoTanni)
     {
-        var hiritsu = new decimal?[RETSU_SU];
         var keikaku = new decimal?[RETSU_SU];
+        var shiji = new decimal?[RETSU_SU];
         foreach (HaigoTanniJoho h in haigoTanni)
         {
             if (!binRetsu.TryGetValue(h.BinNo, out int idx) || !retsu[idx].Shiyo)
             {
                 continue;
             }
-            hiritsu[idx] = h.KongoHiritsu;
             keikaku[idx] = h.TanniRyo;
+            shiji[idx] = h.ShijiRyo ?? h.TanniRyo;
         }
-        return (hiritsu, keikaku);
+        return (keikaku, shiji);
     }
 
     /// <summary>-0 を 0 にそろえる（「-0%」と表示しないため）</summary>
     private static decimal ZeroSeiki(decimal value)
     {
         return value == 0m ? 0m : value;
-    }
-
-    // ============================================================
-    // 印字用の文字列
-    // ============================================================
-
-    /// <summary>
-    /// 数値を小数 keta 桁の文字列にする（桁区切りなし）。null は null
-    /// </summary>
-    public static string? FormatSuchi(decimal? value, int keta)
-    {
-        if (value is not decimal v)
-        {
-            return null;
-        }
-        return ZeroSeiki(v).ToString("F" + keta.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>
-    /// 差（%）の表示。0 は「0%」、正は「+1%」、負は「-1%」。null は null
-    /// </summary>
-    public static string? FormatSa(decimal? sa, int keta)
-    {
-        if (sa is not decimal v)
-        {
-            return null;
-        }
-        string s = FormatSuchi(v, keta)!;
-        return v > 0m ? "+" + s + "%" : s + "%";
-    }
-
-    /// <summary>
-    /// 合否判定基準の表示。例: 「±1%」。null は null
-    /// </summary>
-    public static string? FormatKijun(decimal? kijun)
-    {
-        if (kijun is not decimal v)
-        {
-            return null;
-        }
-        return "±" + FormatNormal(v) + "%";
-    }
-
-    /// <summary>
-    /// 合否の表示。true「合格」、false「不合格」、null は null
-    /// </summary>
-    public static string? FormatGohi(bool? gohi)
-    {
-        if (gohi == null)
-        {
-            return null;
-        }
-        return gohi.Value ? "合格" : "不合格";
-    }
-
-    /// <summary>末尾の 0 を付けずに表示する（例: 35 → 「35」、2.50 → 「2.5」）</summary>
-    private static string? FormatNormal(decimal? value)
-    {
-        if (value is not decimal v)
-        {
-            return null;
-        }
-        return ZeroSeiki(v).ToString("0.############", CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>
-    /// TanniryoKekka.ToInjiGyo の本体。帳票の上から順の印字行を作る
-    /// </summary>
-    internal static IReadOnlyList<TanniryoInjiGyo> MakeInjiGyo(TanniryoKekka k)
-    {
-        var keiryoKeta = k.Retsu.Select(r => r.KeiryoKeta).ToArray();
-        var tanniKeta = k.Retsu.Select(r => r.TanniKeta).ToArray();
-        var gyo = new List<TanniryoInjiGyo>();
-
-        gyo.Add(Gyo(TanniryoGyoShubetsu.KongoHiritsu, "混合比率", "", k.KongoHiritsu.Select(FormatNormal)));
-        gyo.Add(Gyo(TanniryoGyoShubetsu.HaigoKeikakuChi, "配合計画値（単位量）", "", Suchi(k.HaigoKeikakuChi, keiryoKeta)));
-
-        // 「nバッチ目」はバッチ数（T_DOKAJU.BATCH_NO。その伝票の中の番号）の値をそのまま出す。当日累計バッチ数は帳票には出さない
-        foreach (TanniryoBatchGyo b in BatchJun(k.HyomensuiRitsu))
-        {
-            gyo.Add(Gyo(TanniryoGyoShubetsu.HyomensuiRitsu, "骨材の表面水率", BatchMidashi(b.BatchNo),
-                b.Atai.Select(v => FormatSuchi(v, HYOMENSUI_KETA)), b.BatchNo));
-        }
-        gyo.Add(Gyo(TanniryoGyoShubetsu.HyomensuiRitsuHeikin, "骨材の表面水率", "平均値",
-            k.HyomensuiRitsuHeikin.Select(v => FormatSuchi(v, HYOMENSUI_KETA))));
-
-        foreach (TanniryoBatchGyo b in BatchJun(k.SetteiChi))
-        {
-            string neri = b.NeriRyo is decimal n ? " 練量 " + FormatSuchi(n, 2) : "";
-            gyo.Add(Gyo(TanniryoGyoShubetsu.SetteiChi, "設定値", BatchMidashi(b.BatchNo) + neri, Suchi(b.Atai, keiryoKeta), b.BatchNo));
-        }
-        gyo.Add(Gyo(TanniryoGyoShubetsu.SetteiKei, "設定計", "", Suchi(k.SetteiKei, keiryoKeta)));
-        gyo.Add(Gyo(TanniryoGyoShubetsu.TanniA, "設定値の単位量〔A〕", "", Suchi(k.TanniA, tanniKeta)));
-
-        foreach (TanniryoBatchGyo b in BatchJun(k.KeiryoChi))
-        {
-            gyo.Add(Gyo(TanniryoGyoShubetsu.KeiryoChi, "計量値", BatchMidashi(b.BatchNo), Suchi(b.Atai, keiryoKeta), b.BatchNo));
-        }
-        gyo.Add(Gyo(TanniryoGyoShubetsu.KeiryoKei, "計量値計", "", Suchi(k.KeiryoKei, keiryoKeta)));
-        gyo.Add(Gyo(TanniryoGyoShubetsu.TanniB, "運搬車1台分平均単位量〔B〕", "", Suchi(k.TanniB, tanniKeta)));
-
-        const string KYOYOSA = "許容差 (B-A)÷A×100";
-        gyo.Add(Gyo(TanniryoGyoShubetsu.Sa, KYOYOSA, "差", k.Sa.Select(v => FormatSa(v, k.GosaInjiKeta))));
-        gyo.Add(Gyo(TanniryoGyoShubetsu.HanteiKijun, KYOYOSA, "合否判定基準", k.HanteiKijun.Select(FormatKijun)));
-        gyo.Add(Gyo(TanniryoGyoShubetsu.Hantei, KYOYOSA, "合否の判定", k.Gohi.Select(FormatGohi)));
-
-        gyo.Add(Gyo(TanniryoGyoShubetsu.ModoshiRyo, "骨材の表面水戻し量", "", Suchi(k.ModoshiRyo, tanniKeta)));
-        gyo.Add(Gyo(TanniryoGyoShubetsu.ModoshiGo, "骨材の表面水戻し後", "", Suchi(k.ModoshiGo, tanniKeta)));
-        gyo.Add(Gyo(TanniryoGyoShubetsu.GyakusanGo, "逆算後運搬車1台当り単位量", "", Suchi(k.GyakusanGo, tanniKeta)));
-        return gyo;
-    }
-
-    /// <summary>「nバッチ目」の見出し（batchNo はバッチ数。その伝票の中の番号）</summary>
-    private static string BatchMidashi(int batchNo)
-    {
-        return batchNo.ToString(CultureInfo.InvariantCulture) + "バッチ目";
-    }
-
-    /// <summary>バッチごとの行を、バッチ数の小さい順に返す</summary>
-    private static IEnumerable<TanniryoBatchGyo> BatchJun(IReadOnlyList<TanniryoBatchGyo> batchGyo)
-    {
-        return batchGyo.OrderBy(b => b.BatchNo);
-    }
-
-    private static IEnumerable<string?> Suchi(IReadOnlyList<decimal?> values, int[] keta)
-    {
-        return values.Select((v, i) => FormatSuchi(v, keta[i]));
-    }
-
-    private static TanniryoInjiGyo Gyo(TanniryoGyoShubetsu shubetsu, string dai, string sho, IEnumerable<string?> atai, int? batchNo = null)
-    {
-        return new TanniryoInjiGyo(shubetsu, dai, sho, batchNo, atai.ToList());
     }
 }

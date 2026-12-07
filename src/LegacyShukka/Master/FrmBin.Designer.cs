@@ -30,7 +30,6 @@ namespace LegacyShukka.Master
         {
             DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
-            DataGridViewCellStyle dataGridViewCellStyle3 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle4 = new DataGridViewCellStyle();
             lblBinNo = new Label();
             txtBinNo = new TextBox();
@@ -41,8 +40,6 @@ namespace LegacyShukka.Master
             txtZairyoMei = new TextBox();
             lblKeiryoKeta = new Label();
             txtKeiryoKeta = new TextBox();
-            lblTanniKeta = new Label();
-            txtTanniKeta = new TextBox();
             lblShiyoFlg = new Label();
             chkShiyoFlg = new CheckBox();
             lblBinKigo = new Label();
@@ -57,7 +54,6 @@ namespace LegacyShukka.Master
             colZairyoKbnMei = new DataGridViewTextBoxColumn();
             colZairyoMei = new DataGridViewTextBoxColumn();
             colKeiryoKeta = new DataGridViewTextBoxColumn();
-            colTanniKeta = new DataGridViewTextBoxColumn();
             colShiyoMei = new DataGridViewTextBoxColumn();
             ((System.ComponentModel.ISupportInitialize)dgvIchiran).BeginInit();
             SuspendLayout();
@@ -145,29 +141,10 @@ namespace LegacyShukka.Master
             txtKeiryoKeta.TabIndex = 8;
             txtKeiryoKeta.TextAlign = HorizontalAlignment.Right;
             //
-            // lblTanniKeta
-            //
-            lblTanniKeta.AutoSize = true;
-            lblTanniKeta.Location = new Point(20, 126);
-            lblTanniKeta.Name = "lblTanniKeta";
-            lblTanniKeta.Size = new Size(113, 12);
-            lblTanniKeta.TabIndex = 9;
-            lblTanniKeta.Text = "単位量の小数桁（*）";
-            //
-            // txtTanniKeta
-            //
-            txtTanniKeta.ImeMode = ImeMode.Disable;
-            txtTanniKeta.Location = new Point(140, 123);
-            txtTanniKeta.MaxLength = 1;
-            txtTanniKeta.Name = "txtTanniKeta";
-            txtTanniKeta.Size = new Size(30, 19);
-            txtTanniKeta.TabIndex = 10;
-            txtTanniKeta.TextAlign = HorizontalAlignment.Right;
-            //
             // lblShiyoFlg
             //
             lblShiyoFlg.AutoSize = true;
-            lblShiyoFlg.Location = new Point(20, 152);
+            lblShiyoFlg.Location = new Point(20, 126);
             lblShiyoFlg.Name = "lblShiyoFlg";
             lblShiyoFlg.Size = new Size(29, 12);
             lblShiyoFlg.TabIndex = 11;
@@ -176,7 +153,7 @@ namespace LegacyShukka.Master
             // chkShiyoFlg
             //
             chkShiyoFlg.AutoSize = true;
-            chkShiyoFlg.Location = new Point(140, 151);
+            chkShiyoFlg.Location = new Point(140, 125);
             chkShiyoFlg.Name = "chkShiyoFlg";
             chkShiyoFlg.Size = new Size(72, 16);
             chkShiyoFlg.TabIndex = 12;
@@ -252,7 +229,7 @@ namespace LegacyShukka.Master
             dgvIchiran.AllowUserToResizeRows = false;
             dgvIchiran.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvIchiran.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colBinKigo, colZairyoKbnMei, colZairyoMei, colKeiryoKeta, colTanniKeta, colShiyoMei });
+            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colBinNo, colBinKigo, colZairyoKbnMei, colZairyoMei, colKeiryoKeta, colShiyoMei });
             dgvIchiran.Location = new Point(12, 225);
             dgvIchiran.MultiSelect = false;
             dgvIchiran.Name = "dgvIchiran";
@@ -308,16 +285,6 @@ namespace LegacyShukka.Master
             colKeiryoKeta.ReadOnly = true;
             colKeiryoKeta.Width = 110;
             //
-            // colTanniKeta
-            //
-            dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleRight;
-            colTanniKeta.DefaultCellStyle = dataGridViewCellStyle3;
-            colTanniKeta.DataPropertyName = "TANNI_KETA";
-            colTanniKeta.HeaderText = "単位量の小数桁";
-            colTanniKeta.Name = "colTanniKeta";
-            colTanniKeta.ReadOnly = true;
-            colTanniKeta.Width = 110;
-            //
             // colShiyoMei
             //
             colShiyoMei.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
@@ -343,8 +310,6 @@ namespace LegacyShukka.Master
             Controls.Add(lblBinKigo);
             Controls.Add(chkShiyoFlg);
             Controls.Add(lblShiyoFlg);
-            Controls.Add(txtTanniKeta);
-            Controls.Add(lblTanniKeta);
             Controls.Add(txtKeiryoKeta);
             Controls.Add(lblKeiryoKeta);
             Controls.Add(txtZairyoMei);
@@ -377,8 +342,6 @@ namespace LegacyShukka.Master
         private TextBox txtZairyoMei;
         private Label lblKeiryoKeta;
         private TextBox txtKeiryoKeta;
-        private Label lblTanniKeta;
-        private TextBox txtTanniKeta;
         private Label lblShiyoFlg;
         private CheckBox chkShiyoFlg;
         private Label lblBinKigo;
@@ -393,7 +356,6 @@ namespace LegacyShukka.Master
         private DataGridViewTextBoxColumn colZairyoKbnMei;
         private DataGridViewTextBoxColumn colZairyoMei;
         private DataGridViewTextBoxColumn colKeiryoKeta;
-        private DataGridViewTextBoxColumn colTanniKeta;
         private DataGridViewTextBoxColumn colShiyoMei;
     }
 }

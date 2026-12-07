@@ -5,9 +5,9 @@ using LegacyShukka.Common;
 namespace LegacyShukka.Report;
 
 /// <summary>
-/// 累計の計算に使う伝票1件（同じ出荷日・同じ契約の伝票）
+/// 累計の計算に使う伝票1件（同じ予定（出荷日・出荷No・枝番）の伝票）
 /// </summary>
-/// <param name="ShukkaNo">出荷No</param>
+/// <param name="ShukkaNo">伝票番号（出荷No-枝番-累計台数。例: 001-01-02）</param>
 /// <param name="HatsuJikoku">発時刻（HH:mm）</param>
 /// <param name="SeizoRyo">製造量（m³）</param>
 public sealed record NonyushoRuikeiGyo(string ShukkaNo, string HatsuJikoku, decimal? SeizoRyo);
@@ -18,7 +18,8 @@ public sealed record NonyushoRuikeiGyo(string ShukkaNo, string HatsuJikoku, deci
 public sealed record NonyushoHaigoRetsu(string Midashi, string Atai);
 
 /// <summary>
-/// 納入書を組み立てる入力（DB から読んだ値）。Kumitate に渡せば DB なしでテストできる
+/// 納入書を組み立てる入力（DB から読んだ値）。Kumitate に渡せば DB なしでテストできる。
+/// ShukkaNo は伝票番号（出荷No-枝番-累計台数。例: 001-01-02）
 /// </summary>
 public sealed record NonyushoNyuryoku(
     string ShukkaNo,
@@ -71,6 +72,7 @@ public sealed class NonyushoData
 
     private static readonly char[] KUGIRI = { ' ', '　', '\t' };
 
+    /// <summary>No.（伝票番号。出荷No-枝番-累計台数。例: 001-01-02）</summary>
     public string ShukkaNo { get; init; } = "";
     /// <summary>納入年月日（yyyy年M月d日）</summary>
     public string NonyuBi { get; init; } = "";
@@ -88,7 +90,7 @@ public sealed class NonyushoData
     public string ChakuJikoku { get; init; } = "";
     /// <summary>納入容積（製造量。小数2桁）</summary>
     public string NonyuYoseki { get; init; } = "";
-    /// <summary>累計（同じ出荷日・同じ契約の、この伝票までの合計。小数2桁）</summary>
+    /// <summary>累計（同じ予定（出荷日・出荷No・枝番。同じ契約・同じ配合）の、この伝票までの合計。小数2桁）</summary>
     public string Ruikei { get; init; } = "";
     /// <summary>コンクリートの種類による記号（呼び方の最初の語）</summary>
     public string YobikataKigo { get; init; } = "";
@@ -117,42 +119,43 @@ public sealed class NonyushoData
     /// <summary>
     /// 1伝票分を DB から読み込んで組み立てる（Yomikomi → Kumitate）
     /// </summary>
-    /// <exception cref="InvalidOperationException">出荷No が T_JISSEKI にない</exception>
-    public static NonyushoData Sakusei(string shukkaNo)
+    /// <exception cref="InvalidOperationException">伝票が T_JISSEKI にない</exception>
+    public static NonyushoData Sakusei(DenpyoKey key)
     {
-        return Kumitate(Yomikomi(shukkaNo));
+        return Kumitate(Yomikomi(key));
     }
 
     /// <summary>
     /// 1伝票分の入力を DB から読み込む
     /// </summary>
-    /// <exception cref="InvalidOperationException">出荷No が T_JISSEKI にない</exception>
-    public static NonyushoNyuryoku Yomikomi(string shukkaNo)
+    /// <exception cref="InvalidOperationException">伝票が T_JISSEKI にない</exception>
+    public static NonyushoNyuryoku Yomikomi(DenpyoKey key)
     {
+        ArgumentNullException.ThrowIfNull(key);
         DataTable dt = DbAccess.Query(
-            "SELECT J.SHUKKA_NO, J.SHUKKA_BI, J.KEIYAKU_CD, J.SHA_BAN, J.HATSU_JIKOKU, J.SEIZO_RYO, J.HAIGO_NO, " +
+            "SELECT J.SHUKKA_BI, J.SHA_BAN, J.HATSU_JIKOKU, J.SEIZO_RYO, J.HAIGO_NO, " +
             "       K.SEKOSHA_MEI, K.GENBA_MEI, H.YOBIKATA, H.YOBI_KYODO, H.SLUMP, H.SAIDAI_SUNPO, H.SAIKOTSUZAI_RITSU, H.BIKO " +
             "FROM T_JISSEKI J " +
             "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = J.KEIYAKU_CD " +
             "LEFT JOIN M_HAIGO H ON H.HAIGO_NO = J.HAIGO_NO " +
-            "WHERE J.SHUKKA_NO = @SHUKKA_NO",
-            DbAccess.P("@SHUKKA_NO", shukkaNo));
+            "WHERE " + DenpyoKey.Where("J"),
+            key.P());
         if (dt.Rows.Count == 0)
         {
-            throw new InvalidOperationException("出荷No " + shukkaNo + " の出荷実績がありません。");
+            throw new InvalidOperationException("出荷日 " + key.ShukkaBi + " の伝票No " + key.Bangou + " の出荷実績がありません。");
         }
 
         DataRow r = dt.Rows[0];
         string shukkaBi = DbAccess.ToStr(r["SHUKKA_BI"]);
         return new NonyushoNyuryoku(
-            ShukkaNo: DbAccess.ToStr(r["SHUKKA_NO"]),
+            ShukkaNo: key.Bangou,
             ShukkaBi: shukkaBi,
             SekoshaMei: DbAccess.ToStr(r["SEKOSHA_MEI"]),
             GenbaMei: DbAccess.ToStr(r["GENBA_MEI"]),
             ShaBan: DbAccess.ToStr(r["SHA_BAN"]),
             HatsuJikoku: DbAccess.ToStr(r["HATSU_JIKOKU"]),
             SeizoRyo: DbAccess.ToDecimal(r["SEIZO_RYO"]),
-            Ruikei: KeisanRuikei(YomikomiRuikei(shukkaBi, DbAccess.ToStr(r["KEIYAKU_CD"])), shukkaNo),
+            Ruikei: KeisanRuikei(YomikomiRuikei(key.Yotei), key.Bangou),
             Yobikata: DbAccess.ToStr(r["YOBIKATA"]),
             YobiKyodo: DbAccess.ToInt(r["YOBI_KYODO"]),
             Slump: DbAccess.ToInt(r["SLUMP"]),
@@ -165,17 +168,19 @@ public sealed class NonyushoData
             KojoMei: Settei.KojoMei);
     }
 
-    /// <summary>同じ出荷日・同じ契約の伝票（累計の計算に使う）</summary>
-    private static IReadOnlyList<NonyushoRuikeiGyo> YomikomiRuikei(string shukkaBi, string keiyakuCd)
+    /// <summary>
+    /// 同じ予定の伝票（累計の計算に使う）。予定は出荷日・契約・配合で1つ（同じ契約でも配合が違えば枝番の違う予定）なので、
+    /// 累計は配合ごとの、その日の現場への納入量になる
+    /// </summary>
+    private static IReadOnlyList<NonyushoRuikeiGyo> YomikomiRuikei(YoteiKey yotei)
     {
         DataTable dt = DbAccess.Query(
-            "SELECT SHUKKA_NO, HATSU_JIKOKU, SEIZO_RYO FROM T_JISSEKI " +
-            "WHERE SHUKKA_BI = @SHUKKA_BI AND KEIYAKU_CD = @KEIYAKU_CD",
-            DbAccess.P("@SHUKKA_BI", shukkaBi),
-            DbAccess.P("@KEIYAKU_CD", keiyakuCd));
+            "SELECT " + DenpyoKey.BangouSql("J") + " AS DENPYO_NO, J.HATSU_JIKOKU, J.SEIZO_RYO FROM T_JISSEKI J " +
+            "WHERE " + YoteiKey.Where("J"),
+            yotei.P());
         return dt.Rows.Cast<DataRow>()
             .Select(r => new NonyushoRuikeiGyo(
-                DbAccess.ToStr(r["SHUKKA_NO"]),
+                DbAccess.ToStr(r["DENPYO_NO"]),
                 DbAccess.ToStr(r["HATSU_JIKOKU"]),
                 DbAccess.ToDecimal(r["SEIZO_RYO"])))
             .ToList();
@@ -224,7 +229,7 @@ public sealed class NonyushoData
     }
 
     /// <summary>
-    /// 累計 ＝ 伝票を発時刻順（同じ時刻は出荷No 順）に並べて、先頭から shukkaNo の伝票までの製造量の合計。
+    /// 累計 ＝ 伝票を発時刻順（同じ時刻は伝票番号順）に並べて、先頭から shukkaNo（伝票番号）の伝票までの製造量の合計。
     /// shukkaNo の伝票がなければ null
     /// </summary>
     public static decimal? KeisanRuikei(IEnumerable<NonyushoRuikeiGyo> gyo, string shukkaNo)

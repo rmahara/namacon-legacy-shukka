@@ -69,7 +69,6 @@ public static partial class DbInit
             ZAIRYO_KBN   INTEGER NOT NULL,
             ZAIRYO_MEI   TEXT,
             KEIRYO_KETA  INTEGER NOT NULL DEFAULT 0,
-            TANNI_KETA   INTEGER NOT NULL DEFAULT 1,
             SHIYO_FLG    INTEGER NOT NULL DEFAULT 1,
             BIN_KIGO     TEXT
         )",
@@ -83,33 +82,52 @@ public static partial class DbInit
             KONGO_HIRITSU  TEXT,
             PRIMARY KEY (HAIGO_NO, BIN_NO)
         )",
-        // 出荷予定
+        // 出荷予定（親）。主キーは 出荷日＋出荷No＋枝番。出荷No は出荷日ごとに 001 から契約ごとに振り、
+        // 枝番は同じ出荷日・同じ契約で配合が違う予定を 01、02… で分ける（予定入力で自動で振る。ShukkaKey.cs）
         @"CREATE TABLE IF NOT EXISTS T_YOTEI (
-            YOTEI_NO       INTEGER PRIMARY KEY AUTOINCREMENT,
-            SHUKKA_BI      TEXT,
+            SHUKKA_BI      TEXT NOT NULL,
+            SHUKKA_NO      INTEGER NOT NULL,
+            EDABAN         INTEGER NOT NULL,
             KEIYAKU_CD     TEXT,
             HAIGO_NO       TEXT,
             YOTEI_SURYO    TEXT,
             KAISHI_JIKOKU  TEXT,
-            BIKO           TEXT
+            BIKO           TEXT,
+            PRIMARY KEY (SHUKKA_BI, SHUKKA_NO, EDABAN)
         )",
-        // 出荷実績
+        // 出荷指示配合値（予定ごと・ビンごと）。行がないビンは配合計画値（M_HAIGO_TANNI.TANNI_RYO）を出荷指示配合値とする。
+        // 計量印字記録の順算（容積保証 ＝ 出荷指示配合値 × 容積割増 …）に使う
+        @"CREATE TABLE IF NOT EXISTS T_YOTEI_SHIJI (
+            SHUKKA_BI  TEXT NOT NULL,
+            SHUKKA_NO  INTEGER NOT NULL,
+            EDABAN     INTEGER NOT NULL,
+            BIN_NO     INTEGER NOT NULL,
+            SHIJI_RYO  TEXT,
+            PRIMARY KEY (SHUKKA_BI, SHUKKA_NO, EDABAN, BIN_NO)
+        )",
+        // 出荷実績（伝票。予定の子）。主キーは 予定のキー＋累計台数（その予定の何台目か）。
+        // 契約・配合は予定と同じ値を入れる（登録のときに予定から写す）
         @"CREATE TABLE IF NOT EXISTS T_JISSEKI (
-            SHUKKA_NO     TEXT NOT NULL PRIMARY KEY,
-            SHUKKA_BI     TEXT,
-            YOTEI_NO      INTEGER,
+            SHUKKA_BI     TEXT NOT NULL,
+            SHUKKA_NO     INTEGER NOT NULL,
+            EDABAN        INTEGER NOT NULL,
+            RUIKEI_DAISU  INTEGER NOT NULL,
             KEIYAKU_CD    TEXT,
             HAIGO_NO      TEXT,
             SHA_BAN       TEXT,
             SEIZO_RYO     TEXT,
-            RUIKEI_DAISU  INTEGER,
-            HATSU_JIKOKU  TEXT
+            HATSU_JIKOKU  TEXT,
+            PRIMARY KEY (SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU)
         )",
-        // 動荷重（表面水含む）。BATCH_NO はバッチ数（その伝票の中の番号。2バッチ練りなら 1、2）、
+        // 動荷重（表面水含む。伝票の子）。主キーは 伝票のキー＋バッチ数＋ビン番号。
+        // BATCH_NO はバッチ数（その伝票の中の番号。2バッチ練りなら 1、2）、
         // RUIKEI_BATCH_NO は当日累計バッチ数（その出荷日の製造順の通し番号。伝票や予定をまたいで続く）。
         // RUIKEI_BATCH_NO、KEIRYO_JIKOKU、NERI_RYO はバッチ単位の値（同じバッチのビンの行にはすべて同じ値を入れる）
         @"CREATE TABLE IF NOT EXISTS T_DOKAJU (
-            SHUKKA_NO        TEXT NOT NULL,
+            SHUKKA_BI        TEXT NOT NULL,
+            SHUKKA_NO        INTEGER NOT NULL,
+            EDABAN           INTEGER NOT NULL,
+            RUIKEI_DAISU     INTEGER NOT NULL,
             BATCH_NO         INTEGER NOT NULL,
             BIN_NO           INTEGER NOT NULL,
             RUIKEI_BATCH_NO  INTEGER,
@@ -118,7 +136,7 @@ public static partial class DbInit
             SETTEI_CHI       TEXT,
             KEIRYO_CHI       TEXT,
             HYOMENSUI_RITSU  TEXT,
-            PRIMARY KEY (SHUKKA_NO, BATCH_NO, BIN_NO)
+            PRIMARY KEY (SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU, BATCH_NO, BIN_NO)
         )",
         // 設定
         @"CREATE TABLE IF NOT EXISTS M_SETTEI (
@@ -152,6 +170,10 @@ public static partial class DbInit
             DbAccess.Execute(cn, tran, "UPDATE M_HAIGO_TANNI SET HAIGO_RYO = TANNI_RYO");
         }
         AddSetteiIfNashi(cn, tran, Settei.KEY_KOJO_MEI, KOJO_MEI_SHOKICHI, "帳票（納入書）の工場名");
+        // 列を足す移行の後に、予定番号（YOTEI_NO）・伝票ごとの出荷No（SHUKKA_NO）がキーの前の版のテーブルを、
+        // 出荷日＋出荷No＋枝番（＋累計台数）がキーのテーブルに作り直す（DbInitIkoKey.cs）。
+        // 小数を TEXT にする移行は今の定義で作り直すので、その前にキーを直しておく
+        IkoKey(cn, tran);
         // 列を足す移行の後に、小数の列が REAL の前の版のテーブルを TEXT の列で作り直す（DbInitIko.cs）
         IkoSuchiText(cn, tran);
     }

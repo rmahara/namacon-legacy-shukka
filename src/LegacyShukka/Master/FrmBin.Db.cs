@@ -21,8 +21,8 @@ namespace LegacyShukka.Master
             public int BinNo { get; set; }
             public int ZairyoKbn { get; set; }
             public string ZairyoMei { get; set; } = "";
+            /// <summary>計量値の小数桁（設定値・計量値・配合表単位量と、帳票の〔A〕〔B〕・戻し量・戻し後の桁）</summary>
             public int KeiryoKeta { get; set; }
-            public int TanniKeta { get; set; }
             public bool IsShiyo { get; set; }
 
             /// <summary>ビン記号（例: G1）</summary>
@@ -52,7 +52,7 @@ namespace LegacyShukka.Master
         internal static DataTable GetIchiran()
         {
             var dt = DbAccess.Query(
-                "SELECT BIN_NO, BIN_KIGO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG " +
+                "SELECT BIN_NO, BIN_KIGO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, SHIYO_FLG " +
                 "FROM M_BIN ORDER BY BIN_NO");
             dt.Columns.Add("ZAIRYO_KBN_MEI", typeof(string));
             dt.Columns.Add("SHIYO_MEI", typeof(string));
@@ -94,15 +94,14 @@ namespace LegacyShukka.Master
                 }
                 string sql = isSonzai
                     ? "UPDATE M_BIN SET ZAIRYO_KBN = @ZAIRYO_KBN, ZAIRYO_MEI = @ZAIRYO_MEI, KEIRYO_KETA = @KEIRYO_KETA, " +
-                      "TANNI_KETA = @TANNI_KETA, SHIYO_FLG = @SHIYO_FLG, BIN_KIGO = @BIN_KIGO WHERE BIN_NO = @BIN_NO"
-                    : "INSERT INTO M_BIN (BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, TANNI_KETA, SHIYO_FLG, BIN_KIGO) " +
-                      "VALUES (@BIN_NO, @ZAIRYO_KBN, @ZAIRYO_MEI, @KEIRYO_KETA, @TANNI_KETA, @SHIYO_FLG, @BIN_KIGO)";
+                      "SHIYO_FLG = @SHIYO_FLG, BIN_KIGO = @BIN_KIGO WHERE BIN_NO = @BIN_NO"
+                    : "INSERT INTO M_BIN (BIN_NO, ZAIRYO_KBN, ZAIRYO_MEI, KEIRYO_KETA, SHIYO_FLG, BIN_KIGO) " +
+                      "VALUES (@BIN_NO, @ZAIRYO_KBN, @ZAIRYO_MEI, @KEIRYO_KETA, @SHIYO_FLG, @BIN_KIGO)";
                 DbAccess.Execute(cn, tran, sql,
                     DbAccess.P("@BIN_NO", data.BinNo),
                     DbAccess.P("@ZAIRYO_KBN", data.ZairyoKbn),
                     DbAccess.P("@ZAIRYO_MEI", data.ZairyoMei),
                     DbAccess.P("@KEIRYO_KETA", data.KeiryoKeta),
-                    DbAccess.P("@TANNI_KETA", data.TanniKeta),
                     DbAccess.P("@SHIYO_FLG", data.IsShiyo ? 1 : 0),
                     DbAccess.P("@BIN_KIGO", data.BinKigo.Trim()));
             });
@@ -113,13 +112,12 @@ namespace LegacyShukka.Master
         /// </summary>
         internal static string? GetKetaGenshoKakunin(BinData data)
         {
-            DataTable dt = DbAccess.Query("SELECT KEIRYO_KETA, TANNI_KETA FROM M_BIN WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", data.BinNo));
+            DataTable dt = DbAccess.Query("SELECT KEIRYO_KETA FROM M_BIN WHERE BIN_NO = @BIN_NO", DbAccess.P("@BIN_NO", data.BinNo));
             if (dt.Rows.Count == 0)
             {
                 return null;
             }
-            bool isGensho = data.KeiryoKeta < (DbAccess.ToInt(dt.Rows[0]["KEIRYO_KETA"]) ?? 0)
-                         || data.TanniKeta < (DbAccess.ToInt(dt.Rows[0]["TANNI_KETA"]) ?? 0);
+            bool isGensho = data.KeiryoKeta < (DbAccess.ToInt(dt.Rows[0]["KEIRYO_KETA"]) ?? 0);
             if (!isGensho || !IsShiyoChu(data.BinNo))
             {
                 return null;

@@ -83,4 +83,21 @@ public static class StaHelper
             ?? throw new InvalidOperationException(name + " が見つかりません。");
         return (T)field.GetValue(frm)!;
     }
+
+    /// <summary>
+    /// 画面の一覧（dgvIchiran）で、列 colName の値が keyValue の行をクリックする（行を選び、CellClick を起こす）。
+    /// その行がなければ何もしない
+    /// </summary>
+    public static void ClickIchiranGyo(Form frm, string colName, string keyValue)
+    {
+        var dgv = GetControl<DataGridView>(frm, "dgvIchiran");
+        DataGridViewRow? row = dgv.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => DbAccess.ToStr(r.Cells[colName].Value) == keyValue);
+        if (row == null)
+        {
+            return;
+        }
+        GamenUtil.SelectIchiranRow(dgv, colName, keyValue);
+        typeof(DataGridView).GetMethod("OnCellClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(dgv, new object[] { new DataGridViewCellEventArgs(row.Cells[colName].ColumnIndex, row.Index) });
+    }
 }

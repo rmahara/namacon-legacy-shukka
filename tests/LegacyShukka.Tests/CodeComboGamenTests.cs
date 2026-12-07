@@ -9,7 +9,8 @@ namespace LegacyShukka.Tests;
 /// <summary>
 /// 出荷予定・出荷実績の、契約コード・配合番号の入力欄とコンボボックスの連動。
 /// 主催者の指示「番号を手入力したらコンボが選ばれる。コンボから選んだら、コード欄に値が入り固定される」。
-/// 画面ごと・欄ごとに確かめる。期待するコードはサンプルデータを決め打ちせず DB から読む
+/// 画面ごと・欄ごとに確かめる。期待するコードはサンプルデータを決め打ちせず DB から読む。
+/// 出荷実績の契約・配合は予定から引き継ぐ表示だけの欄なので、手入力の確認は出荷予定だけで行う
 /// </summary>
 [Collection("DB")]
 public sealed class CodeComboGamenTests : GamenTestBase
@@ -22,6 +23,13 @@ public sealed class CodeComboGamenTests : GamenTestBase
     /// <summary>マスタにないコード</summary>
     private const string MITOROKU_CD = "ZZ999";
 
+    /// <summary>手入力できる欄（出荷予定の新規）</summary>
+    public static TheoryData<string, string> NyuryokuRan => new()
+    {
+        { YOTEI, KEIYAKU },
+        { YOTEI, HAIGO },
+    };
+
     public static TheoryData<string, string> Ran => new()
     {
         { YOTEI, KEIYAKU },
@@ -31,7 +39,7 @@ public sealed class CodeComboGamenTests : GamenTestBase
     };
 
     [Theory]
-    [MemberData(nameof(Ran))]
+    [MemberData(nameof(NyuryokuRan))]
     public void コードを手入力して確定するとコンボで同じコードが選ばれる(string gamen, string ran)
     {
         string code = GetMasterCode(ran, 1);
@@ -50,7 +58,7 @@ public sealed class CodeComboGamenTests : GamenTestBase
     }
 
     [Theory]
-    [MemberData(nameof(Ran))]
+    [MemberData(nameof(NyuryokuRan))]
     public void 小文字や空白つきで入力しても選ばれてコード欄がマスタの表記になる(string gamen, string ran)
     {
         string code = GetMasterCode(ran, -1);
@@ -70,7 +78,7 @@ public sealed class CodeComboGamenTests : GamenTestBase
     }
 
     [Theory]
-    [MemberData(nameof(Ran))]
+    [MemberData(nameof(NyuryokuRan))]
     public void コンボから選ぶとコード欄にそのコードが入る(string gamen, string ran)
     {
         string code = GetMasterCode(ran, -1);
@@ -87,7 +95,7 @@ public sealed class CodeComboGamenTests : GamenTestBase
     }
 
     [Theory]
-    [MemberData(nameof(Ran))]
+    [MemberData(nameof(NyuryokuRan))]
     public void 未登録のコードはコンボが未選択になり登録はエラーになる(string gamen, string ran)
     {
         int index = 0;
@@ -156,7 +164,7 @@ public sealed class CodeComboGamenTests : GamenTestBase
     }
 
     [Theory]
-    [MemberData(nameof(Ran))]
+    [MemberData(nameof(NyuryokuRan))]
     public void コード欄は読み取り専用にせずタブ順はコード欄の次にコンボ(string gamen, string ran)
     {
         bool isReadOnly = true;
@@ -191,16 +199,42 @@ public sealed class CodeComboGamenTests : GamenTestBase
     }
 
     [Fact]
+    public void 出荷実績の契約と配合は予定の値を出すだけで入力できない()
+    {
+        bool[] readOnly = Array.Empty<bool>();
+        bool[] enabled = Array.Empty<bool>();
+        StaHelper.Run(() =>
+        {
+            using var frm = new FrmJisseki();
+            frm.ShokiHyoji();
+            readOnly = new[]
+            {
+                StaHelper.GetControl<TextBox>(frm, "txtKeiyakuCd").ReadOnly,
+                StaHelper.GetControl<TextBox>(frm, "txtHaigoNo").ReadOnly,
+            };
+            enabled = new[]
+            {
+                StaHelper.GetControl<ComboBox>(frm, "cboKeiyaku").Enabled,
+                StaHelper.GetControl<ComboBox>(frm, "cboHaigo").Enabled,
+            };
+        });
+
+        Assert.Equal(new[] { true, true }, readOnly);
+        Assert.Equal(new[] { false, false }, enabled);
+    }
+
+    [Fact]
     public void 出荷実績で予定を選ぶと契約と配合のコード欄にも引き継ぐ()
     {
-        var yotei = FrmJisseki.GetYoteiList().Rows[1];
+        // 開いたときは実績がある最新の日を選ぶので、その日の予定の2番目を選ぶ
+        var yotei = FrmJisseki.GetYoteiList(FrmJisseki.GetSaishinShukkaBi()).Rows[1];
         string keiyaku = "";
         string haigo = "";
         StaHelper.Run(() =>
         {
             using var frm = new FrmJisseki();
             frm.ShokiHyoji();
-            var cboYotei = StaHelper.GetControl<ComboBox>(frm, "cboYoteiNo");
+            var cboYotei = StaHelper.GetControl<ComboBox>(frm, "cboShukkaNoEdaban");
             cboYotei.SelectedIndex = 1;
             // 利用者が選んだときのイベント（SelectionChangeCommitted）を起こす
             typeof(ComboBox).GetMethod("OnSelectionChangeCommitted", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -251,11 +285,13 @@ public sealed class CodeComboGamenTests : GamenTestBase
     {
         if (frm is FrmYotei yotei)
         {
-            yotei.SelectYotei(key);
+            // 出荷予定のキーは「出荷日|出荷No-枝番」
+            string[] k = key.Split('|');
+            yotei.SelectYotei(YoteiKey.Parse(k[0], k[1])!);
         }
         else
         {
-            ((FrmJisseki)frm).SelectShukka(key);
+            StaHelper.ClickIchiranGyo(frm, "colShukkaNo", key);
         }
     }
 
@@ -295,12 +331,14 @@ public sealed class CodeComboGamenTests : GamenTestBase
         return DbAccess.ToStr(dt.Rows[i][GetCodeRetsu(ran)]);
     }
 
-    /// <summary>開いたときの一覧の最後の行のキー（予定番号・出荷No）と、その行の欄のコード</summary>
+    /// <summary>開いたときの一覧の最後の行のキー（予定は「出荷日|出荷No-枝番」、実績は伝票番号）と、その行の欄のコード</summary>
     private static (string Key, string Code) GetIchiranGyo(string gamen, string ran)
     {
         DataTable dt = gamen == YOTEI ? FrmYotei.GetIchiran() : FrmJisseki.GetIchiran(FrmJisseki.GetSaishinShukkaBi());
         DataRow row = dt.Rows[dt.Rows.Count - 1];
-        string key = DbAccess.ToStr(row[gamen == YOTEI ? "YOTEI_NO" : "SHUKKA_NO"]);
+        string key = gamen == YOTEI
+            ? DbAccess.ToStr(row["SHUKKA_BI"]) + "|" + DbAccess.ToStr(row["YOTEI_BANGOU"])
+            : DbAccess.ToStr(row["DENPYO_NO"]);
         return (key, DbAccess.ToStr(row[GetCodeRetsu(ran)]));
     }
 }

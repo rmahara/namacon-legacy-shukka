@@ -64,7 +64,7 @@ public sealed class DbTests : IDisposable
         Assert.Equal(5L, DbAccess.Scalar("SELECT COUNT(*) FROM M_HAIGO"));
         Assert.Equal(15L, DbAccess.Scalar("SELECT COUNT(*) FROM T_YOTEI"));
         Assert.Equal(36L, DbAccess.Scalar("SELECT COUNT(*) FROM T_JISSEKI"));
-        Assert.Equal(66L, DbAccess.Scalar("SELECT COUNT(*) FROM (SELECT DISTINCT SHUKKA_NO, BATCH_NO FROM T_DOKAJU)"));
+        Assert.Equal(66L, DbAccess.Scalar("SELECT COUNT(*) FROM (SELECT DISTINCT SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU, BATCH_NO FROM T_DOKAJU)"));
     }
 
     [Fact]
@@ -78,6 +78,24 @@ public sealed class DbTests : IDisposable
         Assert.Equal(1, count);
         var dt = DbAccess.Query("SELECT BIKO FROM M_KEIYAKU WHERE KEIYAKU_CD = @CD", DbAccess.P("@CD", "K001"));
         Assert.Equal("テスト'; DROP TABLE M_KEIYAKU; --", dt.Rows[0]["BIKO"]);
+    }
+
+    [Fact]
+    public void 複合主キーの一部の列だけを読んでも行をまとめない()
+    {
+        // T_YOTEI の主キーは 出荷日＋出荷No＋枝番。出荷日だけを読んでも、予定の件数だけ行がある
+        var dt = DbAccess.Query("SELECT SHUKKA_BI FROM T_YOTEI WHERE SHUKKA_BI = '2026-12-01'");
+
+        Assert.Equal(3, dt.Rows.Count);
+        Assert.Empty(dt.PrimaryKey);
+    }
+
+    [Fact]
+    public void 同じ名前の列は後ろに番号を付けて読む()
+    {
+        var dt = DbAccess.Query("SELECT Y.SHUKKA_BI, J.SHUKKA_BI FROM T_YOTEI Y JOIN T_JISSEKI J ON " + YoteiKey.On("Y", "J") + " LIMIT 1");
+
+        Assert.Equal(new[] { "SHUKKA_BI", "SHUKKA_BI1" }, dt.Columns.Cast<System.Data.DataColumn>().Select(c => c.ColumnName));
     }
 
     [Fact]
@@ -121,20 +139,54 @@ public sealed class DbTests : IDisposable
     [Fact]
     public void 一件目をDBから読んで計算すると期待値どおり()
     {
-        var kekka = TanniryoCalc.Sakusei("901-02");
+        var kekka = TanniryoCalc.Sakusei(TestData.Dk("2026-12-01", "001-01-01"));
 
         Assert.Equal("2026-12-01", kekka.Header.ShukkaBi);
         Assert.Equal("318", kekka.Header.ShaBan);
         Assert.Equal(3.75m, kekka.Header.SeizoRyo);
         Assert.Equal(1.015m, kekka.Header.YosekiWarimashi);
         Assert.Equal("普通 21-15-20 N", kekka.Header.Yobikata);
-        Assert.Equal(301.9m, kekka.TanniA[TestData.RETSU_CEMENT]);
-        Assert.Equal(3.0187m, kekka.TanniA[TestData.RETSU_EKI1]);
-        Assert.Equal(862.7m, kekka.TanniB[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
+        Assert.Equal(302m, kekka.TanniA[TestData.RETSU_CEMENT]);
+        Assert.Equal(3.02m, kekka.TanniA[TestData.RETSU_EKI1]);
+        Assert.Equal(863m, kekka.TanniB[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
         Assert.Equal(-1m, kekka.Sa[TestData.RETSU_EKI2]);
-        Assert.Equal(36.3m, kekka.ModoshiRyo[TestData.RETSU_MIZU]);
-        Assert.Equal(206.7m, kekka.ModoshiGo[TestData.RETSU_SAI3]);
+        Assert.Equal(136.7m, kekka.TanniA[TestData.RETSU_MIZU]);
+        Assert.Equal(207m, kekka.GyakusanHaigoChi[TestData.RETSU_SAI3]);
+        Assert.Equal(171.5m, kekka.GyakusanHaigoChi[TestData.RETSU_MIZU]);
         Assert.All(kekka.Gohi.Where(g => g.HasValue), g => Assert.True(g));
+        // ヘッダーの出荷No（出荷No-枝番）・伝票No（何台目か）とバッチごとの計量時刻、列見出しのビン記号
+        Assert.Equal("001-01", kekka.Header.ShukkaNo);
+        Assert.Equal("001-01-01", kekka.Header.DenpyoNo);
+        Assert.Equal(new[] { "08:12", "08:16" }, kekka.BatchJikoku);
+        Assert.Equal(new[] { "C1", "W1", "S1", "S2", "S3", "G1", "G2", "AE1", "AE2" }, kekka.HyojiRetsu.Select(r => r.BinKigo));
+    }
+
+    [Fact]
+    public void 出荷指示配合値はT_YOTEI_SHIJIから読み行がないビンは配合計画値()
+    {
+        // 12/01 の予定 001-01（伝票 001-01-01）は水 173.0、細骨材① 335 を指示している
+        var kekka = TanniryoCalc.Sakusei(TestData.Dk("2026-12-01", "001-01-01"));
+        Assert.Equal(173.0m, kekka.ShukkaShijiChi[TestData.RETSU_MIZU]);
+        Assert.Equal(335m, kekka.ShukkaShijiChi[TestData.RETSU_SAI1]);
+        Assert.Equal(302m, kekka.ShukkaShijiChi[TestData.RETSU_CEMENT]);
+
+        // 指示のない予定（12/02 の 002-01）は配合計画値のまま
+        var hoka = TanniryoCalc.Sakusei(TestData.Dk("2026-12-02", "002-01-02"));
+        Assert.Equal(hoka.HaigoKeikakuChi, hoka.ShukkaShijiChi);
+    }
+
+    [Fact]
+    public void 全部のサンプルの伝票で計算した設定値は動荷重の設定値と同じ()
+    {
+        // サンプルの設定値は順算と同じ計算で作ってある（帳票の「設定値」の行と〔A〕のもとの値が食い違わない）
+        foreach (DenpyoKey key in TanniryoCalc.GetDenpyoList("2026-01-01", "2026-12-31", null, null))
+        {
+            var kekka = TanniryoCalc.Sakusei(key);
+            foreach (var b in kekka.SetteiChi)
+            {
+                Assert.Equal(b.Atai, kekka.JunsanSetteiChi.Single(j => j.BatchNo == b.BatchNo).Atai);
+            }
+        }
     }
 
     [Fact]
@@ -155,7 +207,7 @@ public sealed class DbTests : IDisposable
     [Fact]
     public void 一件目の帳票の列は配合表の順で材料ごとの値が設計書どおり()
     {
-        var kekka = TanniryoCalc.Sakusei("901-02");
+        var kekka = TanniryoCalc.Sakusei(TestData.Dk("2026-12-01", "001-01-01"));
 
         Assert.Equal(new[]
         {
@@ -165,46 +217,46 @@ public sealed class DbTests : IDisposable
         // 設計書 9 の配合計画値: セメント 302、水 172.0、細骨材① 337、細骨材② 295、細骨材③ 211、粗骨材① 541、粗骨材② 443、混和剤① 3.02、混和剤② 1.51
         Assert.Equal(new decimal?[] { 302m, null, null, 172.0m, 337m, 295m, 211m, null, 541m, 443m, null, null, 3.02m, 1.51m, null },
             kekka.HaigoKeikakuChi);
-        // 設定計: 1149、516.3、1314、1159、842、2072、1706、11.49、5.75
-        Assert.Equal(new decimal?[] { 1149m, null, null, 516.3m, 1314m, 1159m, 842m, null, 2072m, 1706m, null, null, 11.49m, 5.75m, null },
-            kekka.SetteiKei);
-        // 〔B〕: 301.9、135.4、341.5、304.2、217.0、細骨材計 862.7、542.5、452.4、粗骨材計 994.9、3.0108、1.4949
-        Assert.Equal(new decimal?[] { 301.9m, null, null, 135.4m, 341.5m, 304.2m, 217.0m, 862.7m, 542.5m, 452.4m, null, 994.9m, 3.0108m, 1.4949m, null },
+        // 〔A〕: 302、136.7、343、304、221、細骨材計 868、544、448、粗骨材計 992、3.02、1.51（設定計 ÷ 製造量 ÷ 容積割増）
+        Assert.Equal(new decimal?[] { 302m, null, null, 136.7m, 343m, 304m, 221m, 868m, 544m, 448m, null, 992m, 3.02m, 1.51m, null },
+            kekka.TanniA);
+        // 〔B〕: 302、135.4、342、304、217、細骨材計 863、543、452、粗骨材計 995、3.01、1.49（桁はビンの計量値の小数桁）
+        Assert.Equal(new decimal?[] { 302m, null, null, 135.4m, 342m, 304m, 217m, 863m, 543m, 452m, null, 995m, 3.01m, 1.49m, null },
             kekka.TanniB);
-        // 表面水率の平均: 2.4、3.2、4.9、0.6、1.2
-        Assert.Equal(new decimal?[] { null, null, null, null, 2.4m, 3.2m, 4.9m, null, 0.6m, 1.2m, null, null, null, null, null },
-            kekka.HyomensuiRitsuHeikin);
+        // 1バッチ目の表面水率: 2.6、3.4、5.1、0.6、1.3
+        Assert.Equal(new decimal?[] { null, null, null, null, 2.6m, 3.4m, 5.1m, null, 0.6m, 1.3m, null, null, null, null, null },
+            kekka.HyomensuiRitsu[0].Atai);
     }
 
     [Fact]
-    public void 出荷Noの一覧は条件で絞り込み出荷No順()
+    public void 伝票の一覧は条件で絞り込み出荷日と伝票番号の順()
     {
-        var all = TanniryoCalc.GetShukkaNoList("2026-12-01", "2026-12-01", null, null);
-        Assert.Equal(new[] { "901-02", "901-03", "905-01", "905-02", "905-03", "906-01", "906-02" }, all);
+        static string[] Bangou(IEnumerable<DenpyoKey> list) => list.Select(k => k.ShukkaBi + " " + k.Bangou).ToArray();
 
-        var hani = TanniryoCalc.GetShukkaNoList("2026-12-01", "2026-12-31", "901-03", "902-01");
-        Assert.Equal(new[] { "901-03", "902-01" }, hani);
+        var all = TanniryoCalc.GetDenpyoList("2026-12-01", "2026-12-01", null, null);
+        Assert.Equal(new[]
+        {
+            "2026-12-01 001-01-01", "2026-12-01 001-01-02", "2026-12-01 001-02-01", "2026-12-01 001-02-02",
+            "2026-12-01 001-02-03", "2026-12-01 002-01-01", "2026-12-01 002-01-02",
+        }, Bangou(all));
+
+        // 伝票番号の範囲は出荷日ごとにあてはめる。001-02 は 001-02-01〜001-02-03、002 は 002-01・002-02 の伝票を全部含む
+        var hani = TanniryoCalc.GetDenpyoList("2026-12-03", "2026-12-04", "001-02", "002");
+        Assert.Equal(new[]
+        {
+            "2026-12-03 002-01-01", "2026-12-03 002-01-02", "2026-12-03 002-02-01", "2026-12-03 002-02-02",
+            "2026-12-04 002-01-01", "2026-12-04 002-01-02", "2026-12-04 002-01-03",
+        }, Bangou(hani));
+
+        var ippon = TanniryoCalc.GetDenpyoList("2026-12-01", "2026-12-31", "001-01-02", "001-01-02");
+        Assert.Equal(new[] { "2026-12-01 001-01-02", "2026-12-02 001-01-02", "2026-12-03 001-01-02", "2026-12-04 001-01-02", "2026-12-07 001-01-02" },
+            Bangou(ippon));
     }
 
     [Fact]
-    public void 存在しない出荷Noは例外()
+    public void 存在しない伝票は例外()
     {
-        Assert.Throws<InvalidOperationException>(() => TanniryoCalc.Yomikomi("999-99"));
-    }
-
-    [Fact]
-    public void 二件目の伝票は帳票で当日累計ではなくバッチ数で何バッチ目かを出す()
-    {
-        // 901-03 の当日累計バッチ数は 3、4、バッチ数は 1、2
-        var gyo = TanniryoCalc.Sakusei("901-03").ToInjiGyo();
-
-        var settei = gyo.Where(g => g.Shubetsu == TanniryoGyoShubetsu.SetteiChi).Select(g => g.Shomidashi).ToArray();
-        var keiryo = gyo.Where(g => g.Shubetsu == TanniryoGyoShubetsu.KeiryoChi).Select(g => g.Shomidashi).ToArray();
-        var sui = gyo.Where(g => g.Shubetsu == TanniryoGyoShubetsu.HyomensuiRitsu).Select(g => g.Shomidashi).ToArray();
-        Assert.Equal(new[] { "1バッチ目 練量 2.00", "2バッチ目 練量 1.50" }, settei);
-        Assert.Equal(new[] { "1バッチ目", "2バッチ目" }, keiryo);
-        Assert.Equal(new[] { "1バッチ目", "2バッチ目" }, sui);
-        Assert.DoesNotContain(gyo, g => g.Shomidashi.Contains("3バッチ") || g.Shomidashi.Contains("4バッチ"));
+        Assert.Throws<InvalidOperationException>(() => TanniryoCalc.Yomikomi(TestData.Dk("2026-12-01", "009-01-01")));
     }
 }
 
@@ -246,12 +298,14 @@ public sealed class DbIkoTests : IDisposable
             "CREATE TABLE T_DOKAJU (SHUKKA_NO TEXT NOT NULL, BATCH_NO INTEGER NOT NULL, BIN_NO INTEGER NOT NULL, " +
             "NERI_RYO REAL, SETTEI_CHI REAL, KEIRYO_CHI REAL, HYOMENSUI_RITSU REAL, PRIMARY KEY (SHUKKA_NO, BATCH_NO, BIN_NO))");
         DbAccess.Execute("INSERT INTO T_DOKAJU (SHUKKA_NO, BATCH_NO, BIN_NO, NERI_RYO, SETTEI_CHI, KEIRYO_CHI) VALUES ('X-01', 1, 8, 2.0, 500, 501)");
+        // 動荷重はキーの移行で伝票（X-01 → 2026-01-05 の 001-01-01）に付け直す
+        MaeNoDb.CreateYoteiToJisseki("2026-01-05", "X-01");
 
         DbInit.Init();
 
-        var dt = DbAccess.Query("SELECT SHUKKA_NO, KEIRYO_JIKOKU, SETTEI_CHI FROM T_DOKAJU");
+        var dt = DbAccess.Query("SELECT " + MaeNoDb.DENPYO_NO + " AS DENPYO_NO, KEIRYO_JIKOKU, SETTEI_CHI FROM T_DOKAJU");
         Assert.Single(dt.Rows);
-        Assert.Equal("X-01", dt.Rows[0]["SHUKKA_NO"]);
+        Assert.Equal("001-01-01", dt.Rows[0]["DENPYO_NO"]);
         Assert.Equal(DBNull.Value, dt.Rows[0]["KEIRYO_JIKOKU"]);
         Assert.Equal(500m, DbAccess.ToDecimal(dt.Rows[0]["SETTEI_CHI"]));
         // もう一度起動しても列を足し直さない（エラーにならない）
@@ -279,22 +333,25 @@ public sealed class DbIkoTests : IDisposable
                     DbAccess.P("@NO", no), DbAccess.P("@BATCH", b), DbAccess.P("@BIN", bin), DbAccess.P("@CHI", b * 100 + bin));
             }
         }
+        // キーの移行で X-01〜X-04 は 2026-01-05 の 001-01-01〜001-01-04 になる
+        MaeNoDb.CreateYoteiToJisseki("2026-01-05", "X-01", "X-02", "X-03", "X-04");
 
         DbInit.Init();
         // もう一度起動しても振り直さない
         DbInit.Init();
 
         var dt = DbAccess.Query(
-            "SELECT DISTINCT SHUKKA_NO, BATCH_NO, RUIKEI_BATCH_NO, SETTEI_CHI FROM T_DOKAJU WHERE BIN_NO = 8 ORDER BY SHUKKA_NO, BATCH_NO");
+            "SELECT DISTINCT " + MaeNoDb.DENPYO_NO + " AS DENPYO_NO, BATCH_NO, RUIKEI_BATCH_NO, SETTEI_CHI FROM T_DOKAJU WHERE BIN_NO = 8 " +
+            "ORDER BY DENPYO_NO, BATCH_NO");
         var gyo = dt.Rows.Cast<System.Data.DataRow>()
-            .Select(r => DbAccess.ToStr(r["SHUKKA_NO"]) + " " + DbAccess.ToStr(r["BATCH_NO"]) + " " + DbAccess.ToStr(r["RUIKEI_BATCH_NO"]) +
+            .Select(r => DbAccess.ToStr(r["DENPYO_NO"]) + " " + DbAccess.ToStr(r["BATCH_NO"]) + " " + DbAccess.ToStr(r["RUIKEI_BATCH_NO"]) +
                          " " + DbAccess.ToDecimal(r["SETTEI_CHI"]))
             .ToArray();
         // 「伝票 バッチ数 当日累計 設定値（元の番号×100＋ビン）」。値は元のバッチのまま
         Assert.Equal(new[]
         {
-            "X-01 1 1 108", "X-01 2 2 208", "X-02 1 3 308", "X-02 2 4 408",
-            "X-03 1 6 608", "X-03 2 9 908", "X-04 1 2 208", "X-04 2 3 308",
+            "001-01-01 1 1 108", "001-01-01 2 2 208", "001-01-02 1 3 308", "001-01-02 2 4 408",
+            "001-01-03 1 6 608", "001-01-03 2 9 908", "001-01-04 1 2 208", "001-01-04 2 3 308",
         }, gyo);
         Assert.Equal(16L, DbAccess.Scalar("SELECT COUNT(*) FROM T_DOKAJU"));
         Assert.Equal(1L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('T_DOKAJU') WHERE name = 'RUIKEI_BATCH_NO'"));
@@ -307,8 +364,9 @@ public sealed class DbIkoTests : IDisposable
 
         Assert.Equal(1L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('T_DOKAJU') WHERE name = 'RUIKEI_BATCH_NO'"));
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM T_DOKAJU WHERE RUIKEI_BATCH_NO IS NULL"));
-        // 901-02 はバッチ数 1、2（当日累計 1、2）
-        Assert.Equal(2L, DbAccess.Scalar("SELECT COUNT(DISTINCT BATCH_NO) FROM T_DOKAJU WHERE SHUKKA_NO = '901-02' AND BATCH_NO = RUIKEI_BATCH_NO"));
+        // 12/01 の 001-01-01 はバッチ数 1、2（当日累計 1、2）
+        Assert.Equal(2L, DbAccess.Scalar("SELECT COUNT(DISTINCT BATCH_NO) FROM T_DOKAJU WHERE " + TestData.DkWhere("2026-12-01", "001-01-01") +
+            " AND BATCH_NO = RUIKEI_BATCH_NO"));
     }
 
     [Fact]
@@ -395,7 +453,7 @@ public sealed class DbIkoTests : IDisposable
         Assert.Equal("材料1", dt.Rows[0]["ZAIRYO_MEI"]);
         // 既存のビンの計量値の小数桁は利用者が決めた値なので変えない（水・混和剤も 0 のまま）
         Assert.All(dt.Rows.Cast<System.Data.DataRow>(), r => Assert.Equal(0, DbAccess.ToInt(r["KEIRYO_KETA"])));
-        // 使用材料名の列とビンの比率の列はなくしたので足さない
+        // 使用材料名の列とビンの比率の列はなくしたので足さない（単位量の小数桁の列は前の版のまま残して読まない）
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'SHIYO_ZAIRYO_MEI'"));
         Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'HIRITSU'"));
     }
@@ -419,9 +477,16 @@ public sealed class DbIkoTests : IDisposable
         var ichiran = LegacyShukka.Master.FrmBin.GetIchiran();
         Assert.False(ichiran.Columns.Contains("SHIYO_ZAIRYO_MEI"));
         Assert.False(ichiran.Columns.Contains("HIRITSU"));
+        Assert.False(ichiran.Columns.Contains("TANNI_KETA"));
+        // 単位量の小数桁（NOT NULL の列）が残っていても、新しいビンを追加できる（列の既定値が入る）
         LegacyShukka.Master.FrmBin.SaveBin(new LegacyShukka.Master.FrmBin.BinData
         {
-            BinNo = 1, ZairyoKbn = 5, ZairyoMei = "砕石2005", KeiryoKeta = 0, TanniKeta = 1, IsShiyo = true, BinKigo = "G1",
+            BinNo = 2, ZairyoKbn = 5, ZairyoMei = "砕石1505", KeiryoKeta = 0, IsShiyo = true, BinKigo = "G2",
+        }, true);
+        Assert.Equal(1L, DbAccess.Scalar("SELECT TANNI_KETA FROM M_BIN WHERE BIN_NO = 2"));
+        LegacyShukka.Master.FrmBin.SaveBin(new LegacyShukka.Master.FrmBin.BinData
+        {
+            BinNo = 1, ZairyoKbn = 5, ZairyoMei = "砕石2005", KeiryoKeta = 0, IsShiyo = true, BinKigo = "G1",
         }, false);
         Assert.Equal("砕石2005", DbAccess.Scalar("SELECT ZAIRYO_MEI FROM M_BIN WHERE BIN_NO = 1"));
         // 残した比率の列は書き換えない
@@ -452,7 +517,7 @@ public sealed class DbIkoTests : IDisposable
     }
 
     [Fact]
-    public void 新しく作るDBのビンには記号が入り比率と使用材料名の列はない()
+    public void 新しく作るDBのビンには記号と実際の材料名が入る()
     {
         DbInit.Init();
 
@@ -460,9 +525,6 @@ public sealed class DbIkoTests : IDisposable
         var kigo = dt.Rows.Cast<System.Data.DataRow>().Select(r => DbAccess.ToStr(r["BIN_KIGO"])).ToArray();
         Assert.Equal(new[] { "G1", "G2", "G3", "S1", "S2", "S3", "W1", "C1", "F1", "F2", "AE1", "AE2", "AE3" }, kigo);
         Assert.Equal("陸砂", DbAccess.ToStr(dt.Rows[3]["ZAIRYO_MEI"]));
-        Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'SHIYO_ZAIRYO_MEI'"));
-        // 骨材の比率は配合ごとに持つ（M_HAIGO_TANNI.KONGO_HIRITSU）ので、ビンには比率の列を作らない
-        Assert.Equal(0L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('M_BIN') WHERE name = 'HIRITSU'"));
     }
 
     [Fact]

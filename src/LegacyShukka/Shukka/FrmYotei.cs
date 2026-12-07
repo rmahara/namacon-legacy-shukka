@@ -1,10 +1,13 @@
 using System.Data;
 using LegacyShukka.Common;
+using Microsoft.Data.Sqlite;
 
 namespace LegacyShukka.Shukka
 {
     /// <summary>
-    /// 出荷予定
+    /// 出荷予定。キーは 出荷日＋出荷No＋枝番（画面には「出荷No-枝番」で出す）。
+    /// 新規のときは、出荷日・契約・配合から登録時に自動で振る（同じ出荷日・同じ契約の予定があればその出荷No で枝番を次の番号に、
+    /// なければその出荷日の次の出荷No で枝番 01）。登録済みの予定の出荷日・契約・配合は変えられない（キーが変わるため）
     /// </summary>
     public partial class FrmYotei : Form
     {
@@ -19,13 +22,16 @@ namespace LegacyShukka.Shukka
         private readonly CodeComboRendo _keiyakuRendo;
         private readonly CodeComboRendo _haigoRendo;
 
+        /// <summary>表示している登録済みの予定のキー（新規入力のときは null）</summary>
+        private YoteiKey? _sentakuKey;
+
         /// <summary>
         /// 出荷予定の1件分の値
         /// </summary>
         internal sealed class YoteiData
         {
-            /// <summary>予定番号（null は新規。登録時に自動で振る）</summary>
-            public int? YoteiNo { get; set; }
+            /// <summary>予定のキー（null は新規。登録時に自動で振る）</summary>
+            public YoteiKey? Key { get; set; }
             public string ShukkaBi { get; set; } = "";
             public string KeiyakuCd { get; set; } = "";
             public string HaigoNo { get; set; } = "";
@@ -99,16 +105,13 @@ namespace LegacyShukka.Shukka
                     return;
                 }
                 var data = GetInputData();
-                bool isKoshin = data.YoteiNo.HasValue && IsSonzai(data.YoteiNo.Value);
-                string msg = isKoshin ? "予定番号 " + data.YoteiNo + " を更新します。よろしいですか？" : "出荷予定を追加します。よろしいですか？";
-                if (!GamenUtil.Confirm(this, msg))
+                if (!GamenUtil.Confirm(this, GetTorokuKakunin(data, data.Key != null)))
                 {
                     return;
                 }
-                int yoteiNo = SaveYotei(data);
-                ShowIchiran(yoteiNo.ToString());
-                txtYoteiNo.Text = yoteiNo.ToString();
-                GamenUtil.ShowInfo(this, "登録しました（予定番号 " + yoteiNo + "）。");
+                YoteiKey key = SaveYotei(data);
+                SelectYotei(key);
+                GamenUtil.ShowInfo(this, "登録しました（出荷日 " + key.ShukkaBi + "　出荷No " + key.Bangou + "）。");
             }
             catch (Exception ex)
             {
@@ -120,24 +123,24 @@ namespace LegacyShukka.Shukka
         {
             try
             {
-                int? yoteiNo = NyuryokuCheck.ToIntOrNull(txtYoteiNo.Text);
-                if (yoteiNo == null || !IsSonzai(yoteiNo.Value))
+                YoteiKey? key = _sentakuKey;
+                if (key == null || !IsSonzai(key))
                 {
                     GamenUtil.ShowNyuryokuError(this, "削除する出荷予定を一覧から選んでください。", dgvIchiran);
                     return;
                 }
-                string? riyu = GetSakujoFukaRiyu(yoteiNo.Value);
+                string? riyu = GetSakujoFukaRiyu(key);
                 if (riyu != null)
                 {
                     GamenUtil.ShowNyuryokuError(this, riyu, null);
                     return;
                 }
-                if (!GamenUtil.Confirm(this, "予定番号 " + yoteiNo + " を削除します。よろしいですか？", true))
+                if (!GamenUtil.Confirm(this, "出荷日 " + key.ShukkaBi + " の出荷No " + key.Bangou + " を削除します。よろしいですか？", true))
                 {
                     return;
                 }
-                DeleteYotei(yoteiNo.Value);
-                ShowIchiran("");
+                DeleteYotei(key);
+                ShowIchiran(null);
                 ClearInput();
                 GamenUtil.ShowInfo(this, "削除しました。");
             }
@@ -163,25 +166,40 @@ namespace LegacyShukka.Shukka
         {
             GamenUtil.BindCombo(cboKeiyaku, ComboList.GetKeiyakuList(), "KEIYAKU_CD", "HYOJI");
             GamenUtil.BindCombo(cboHaigo, ComboList.GetHaigoList(), "HAIGO_NO", "HYOJI");
-            ShowIchiran("");
+            ShowIchiran(null);
             ClearInput();
         }
 
         /// <summary>
-        /// 一覧を表示する。sentakuNo があればその行を選ぶ
+        /// 一覧を表示する。sentaku があればその行を選ぶ
         /// </summary>
-        internal void ShowIchiran(string sentakuNo)
+        internal void ShowIchiran(YoteiKey? sentaku)
         {
             dgvIchiran.DataSource = GetIchiran();
-            GamenUtil.SelectIchiranRow(dgvIchiran, colYoteiNo.Name, sentakuNo);
+            dgvIchiran.ClearSelection();
+            foreach (DataGridViewRow row in dgvIchiran.Rows)
+            {
+                if (sentaku != null && row.DataBoundItem is DataRowView drv && ToKey(drv) == sentaku)
+                {
+                    dgvIchiran.CurrentCell = row.Cells[colShukkaNo.Name];
+                    row.Selected = true;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>一覧の行の予定のキー</summary>
+        private static YoteiKey ToKey(DataRowView drv)
+        {
+            return new YoteiKey(DbAccess.ToStr(drv["SHUKKA_BI"]), DbAccess.ToInt(drv["SHUKKA_NO"]) ?? 0, DbAccess.ToInt(drv["EDABAN"]) ?? 0);
         }
 
         /// <summary>
-        /// 一覧の予定番号の行を選んで、入力欄に表示する（一覧にないときは何もしない）
+        /// 一覧の予定の行を選んで、入力欄に表示する（一覧にないときは何もしない）
         /// </summary>
-        internal void SelectYotei(string yoteiNo)
+        internal void SelectYotei(YoteiKey key)
         {
-            GamenUtil.SelectIchiranRow(dgvIchiran, colYoteiNo.Name, yoteiNo);
+            ShowIchiran(key);
             ShowSentakuGyo();
         }
 
@@ -199,7 +217,9 @@ namespace LegacyShukka.Shukka
         /// </summary>
         private void ClearInput()
         {
-            txtYoteiNo.Text = "";
+            _sentakuKey = null;
+            SetKeyNyuryoku(true);
+            txtShukkaNo.Text = "";
             txtShukkaBi.Text = "";
             _keiyakuRendo.Clear();
             _haigoRendo.Clear();
@@ -217,13 +237,27 @@ namespace LegacyShukka.Shukka
             {
                 return;
             }
-            txtYoteiNo.Text = DbAccess.ToStr(drv["YOTEI_NO"]);
+            _sentakuKey = ToKey(drv);
+            SetKeyNyuryoku(false);
+            txtShukkaNo.Text = _sentakuKey.Bangou;
             txtShukkaBi.Text = DbAccess.ToStr(drv["SHUKKA_BI"]);
             _keiyakuRendo.SetCode(DbAccess.ToStr(drv["KEIYAKU_CD"]));
             _haigoRendo.SetCode(DbAccess.ToStr(drv["HAIGO_NO"]));
             txtYoteiSuryo.Text = NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(drv["YOTEI_SURYO"]), KETA_SURYO_SHOSU);
             txtKaishiJikoku.Text = DbAccess.ToStr(drv["KAISHI_JIKOKU"]);
             txtBiko.Text = DbAccess.ToStr(drv["BIKO"]);
+        }
+
+        /// <summary>
+        /// キーを決める欄（出荷日・契約・配合）を入力できるようにする（新規）か、できないようにする（登録済みの予定）
+        /// </summary>
+        private void SetKeyNyuryoku(bool isNyuryokuKa)
+        {
+            txtShukkaBi.ReadOnly = !isNyuryokuKa;
+            txtKeiyakuCd.ReadOnly = !isNyuryokuKa;
+            cboKeiyaku.Enabled = isNyuryokuKa;
+            txtHaigoNo.ReadOnly = !isNyuryokuKa;
+            cboHaigo.Enabled = isNyuryokuKa;
         }
 
         /// <summary>
@@ -234,9 +268,29 @@ namespace LegacyShukka.Shukka
             return GamenUtil.CheckDate(this, txtShukkaBi, "出荷日", true)
                 && _keiyakuRendo.Check(this)
                 && _haigoRendo.Check(this)
+                && CheckJufuku()
                 && CheckYoteiSuryo()
                 && GamenUtil.CheckTime(this, txtKaishiJikoku, "開始時刻", true)
                 && GamenUtil.CheckMojiretsu(this, txtBiko, "備考", false, KETA_BIKO);
+        }
+
+        /// <summary>
+        /// 新規のとき、同じ出荷日・契約・配合の予定がまだないかのチェック（同じ配合の予定は枝番を分けない）
+        /// </summary>
+        private bool CheckJufuku()
+        {
+            if (_sentakuKey != null)
+            {
+                return true;
+            }
+            YoteiKey? jufuku = GetJufukuKey(txtShukkaBi.Text.Trim(), _keiyakuRendo.Code, _haigoRendo.Code);
+            if (jufuku == null)
+            {
+                return true;
+            }
+            return GamenUtil.ShowNyuryokuError(this,
+                "出荷日 " + jufuku.ShukkaBi + " に、同じ契約・配合の出荷予定（出荷No " + jufuku.Bangou + "）がすでにあります。\n" +
+                "その予定を直すときは、一覧から選んでください。", txtHaigoNo);
         }
 
         /// <summary>予定数量のチェック（0 より大きい）</summary>
@@ -260,7 +314,7 @@ namespace LegacyShukka.Shukka
         {
             return new YoteiData
             {
-                YoteiNo = NyuryokuCheck.ToIntOrNull(txtYoteiNo.Text),
+                Key = _sentakuKey,
                 ShukkaBi = txtShukkaBi.Text.Trim(),
                 KeiyakuCd = _keiyakuRendo.Code,
                 HaigoNo = _haigoRendo.Code,
@@ -274,75 +328,182 @@ namespace LegacyShukka.Shukka
         // DB の処理（テストから呼ぶので internal static にしている）
         // ============================================================
 
-        /// <summary>一覧のデータ（出荷日・開始時刻・予定番号の順）。現場名と呼び方を付ける</summary>
+        /// <summary>
+        /// 一覧のデータ（出荷日・出荷No・枝番の順）。「出荷No-枝番」（YOTEI_BANGOU）と、現場名と呼び方を付ける
+        /// </summary>
         internal static DataTable GetIchiran()
         {
             // 小数の列（TEXT）は一覧の書式（0.00）が効くよう decimal の列にする
             return DbAccess.ToSuchiRetsu(DbAccess.Query(
-                "SELECT Y.YOTEI_NO, Y.SHUKKA_BI, Y.KAISHI_JIKOKU, Y.KEIYAKU_CD, K.GENBA_MEI, Y.HAIGO_NO, H.YOBIKATA, " +
-                "Y.YOTEI_SURYO, Y.BIKO " +
+                "SELECT Y.SHUKKA_BI, Y.SHUKKA_NO, Y.EDABAN, " + YoteiKey.BangouSql("Y") + " AS YOTEI_BANGOU, " +
+                "Y.KAISHI_JIKOKU, Y.KEIYAKU_CD, K.GENBA_MEI, Y.HAIGO_NO, H.YOBIKATA, Y.YOTEI_SURYO, Y.BIKO " +
                 "FROM T_YOTEI Y " +
                 "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = Y.KEIYAKU_CD " +
                 "LEFT JOIN M_HAIGO H ON H.HAIGO_NO = Y.HAIGO_NO " +
-                "ORDER BY Y.SHUKKA_BI, Y.KAISHI_JIKOKU, Y.YOTEI_NO"), "YOTEI_SURYO");
+                "ORDER BY Y.SHUKKA_BI, Y.SHUKKA_NO, Y.EDABAN"), "YOTEI_SURYO");
         }
 
-        /// <summary>予定番号が登録済みか</summary>
-        internal static bool IsSonzai(int yoteiNo)
+        /// <summary>予定が登録済みか</summary>
+        internal static bool IsSonzai(YoteiKey key)
         {
-            return DbHojo.Exists("SELECT COUNT(*) FROM T_YOTEI WHERE YOTEI_NO = @YOTEI_NO", DbAccess.P("@YOTEI_NO", yoteiNo));
+            return DbHojo.Exists("SELECT COUNT(*) FROM T_YOTEI WHERE " + YoteiKey.WHERE, key.P());
+        }
+
+        /// <summary>同じ出荷日・契約・配合の予定のキー（なければ null）</summary>
+        internal static YoteiKey? GetJufukuKey(string shukkaBi, string keiyakuCd, string haigoNo)
+        {
+            using var cn = DbAccess.GetConnection();
+            return GetJufukuKey(cn, null, shukkaBi, keiyakuCd, haigoNo);
+        }
+
+        private static YoteiKey? GetJufukuKey(SqliteConnection cn, SqliteTransaction? tran, string shukkaBi, string keiyakuCd, string haigoNo)
+        {
+            DataTable dt = DbAccess.Query(cn, tran,
+                "SELECT SHUKKA_NO, EDABAN FROM T_YOTEI WHERE SHUKKA_BI = @SHUKKA_BI AND KEIYAKU_CD = @KEIYAKU_CD AND HAIGO_NO = @HAIGO_NO " +
+                "ORDER BY SHUKKA_NO, EDABAN LIMIT 1",
+                DbAccess.P("@SHUKKA_BI", shukkaBi), DbAccess.P("@KEIYAKU_CD", keiyakuCd), DbAccess.P("@HAIGO_NO", haigoNo));
+            if (dt.Rows.Count == 0)
+            {
+                return null;
+            }
+            return new YoteiKey(shukkaBi, DbAccess.ToInt(dt.Rows[0]["SHUKKA_NO"]) ?? 0, DbAccess.ToInt(dt.Rows[0]["EDABAN"]) ?? 0);
         }
 
         /// <summary>
-        /// 登録する。予定番号があれば更新、なければ追加（予定番号は自動で振る）。登録した予定番号を返す
+        /// 新しい予定に振るキー。同じ出荷日・同じ契約の予定があれば、その出荷No で枝番をその出荷No の最大＋1 に、
+        /// なければ、その出荷日の出荷No の最大＋1 で枝番 1 にする（出荷No は日ごとに 1 から、契約ごと）
         /// </summary>
-        internal static int SaveYotei(YoteiData data)
+        internal static YoteiKey GetFuriKey(string shukkaBi, string keiyakuCd)
         {
-            if (data.YoteiNo.HasValue && IsSonzai(data.YoteiNo.Value))
+            using var cn = DbAccess.GetConnection();
+            return GetFuriKey(cn, null, shukkaBi, keiyakuCd);
+        }
+
+        private static YoteiKey GetFuriKey(SqliteConnection cn, SqliteTransaction? tran, string shukkaBi, string keiyakuCd)
+        {
+            int? shukkaNo = DbAccess.ToInt(DbAccess.Scalar(cn, tran,
+                "SELECT MIN(SHUKKA_NO) FROM T_YOTEI WHERE SHUKKA_BI = @SHUKKA_BI AND KEIYAKU_CD = @KEIYAKU_CD",
+                DbAccess.P("@SHUKKA_BI", shukkaBi), DbAccess.P("@KEIYAKU_CD", keiyakuCd)));
+            if (shukkaNo == null)
             {
-                DbAccess.Execute(
-                    "UPDATE T_YOTEI SET SHUKKA_BI = @SHUKKA_BI, KEIYAKU_CD = @KEIYAKU_CD, HAIGO_NO = @HAIGO_NO, " +
-                    "YOTEI_SURYO = @YOTEI_SURYO, KAISHI_JIKOKU = @KAISHI_JIKOKU, BIKO = @BIKO WHERE YOTEI_NO = @YOTEI_NO",
-                    DbAccess.P("@YOTEI_NO", data.YoteiNo.Value), DbAccess.P("@SHUKKA_BI", data.ShukkaBi),
-                    DbAccess.P("@KEIYAKU_CD", data.KeiyakuCd), DbAccess.P("@HAIGO_NO", data.HaigoNo),
-                    DbAccess.P("@YOTEI_SURYO", data.YoteiSuryo), DbAccess.P("@KAISHI_JIKOKU", data.KaishiJikoku),
-                    DbAccess.P("@BIKO", data.Biko));
-                return data.YoteiNo.Value;
+                int no = DbAccess.ToInt(DbAccess.Scalar(cn, tran,
+                    "SELECT IFNULL(MAX(SHUKKA_NO), 0) + 1 FROM T_YOTEI WHERE SHUKKA_BI = @SHUKKA_BI", DbAccess.P("@SHUKKA_BI", shukkaBi))) ?? 1;
+                if (no > YoteiKey.SHUKKA_NO_MAX)
+                {
+                    throw new InvalidOperationException("出荷日 " + shukkaBi + " の出荷No は " + YoteiKey.SHUKKA_NO_MAX +
+                        " まで使っているため、新しい契約の予定を追加できません。");
+                }
+                return new YoteiKey(shukkaBi, no, 1);
+            }
+            int edaban = DbAccess.ToInt(DbAccess.Scalar(cn, tran,
+                "SELECT IFNULL(MAX(EDABAN), 0) + 1 FROM T_YOTEI WHERE SHUKKA_BI = @SHUKKA_BI AND SHUKKA_NO = @SHUKKA_NO",
+                DbAccess.P("@SHUKKA_BI", shukkaBi), DbAccess.P("@SHUKKA_NO", shukkaNo.Value))) ?? 1;
+            if (edaban > YoteiKey.EDABAN_MAX)
+            {
+                throw new InvalidOperationException("出荷日 " + shukkaBi + " の出荷No " + shukkaNo.Value.ToString("000", System.Globalization.CultureInfo.InvariantCulture) +
+                    " の枝番は " + YoteiKey.EDABAN_MAX + " まで使っているため、この契約の予定を追加できません。");
+            }
+            return new YoteiKey(shukkaBi, shukkaNo.Value, edaban);
+        }
+
+        /// <summary>
+        /// 登録の確認のメッセージ。追加のときは番号を出さない（確認してから登録するまでに、ほかの PC が同じ日の予定を足すと
+        /// 番号が変わるため。実際の番号は登録した後に知らせる）
+        /// </summary>
+        internal static string GetTorokuKakunin(YoteiData data, bool isKoshin)
+        {
+            return isKoshin
+                ? "出荷No " + data.Key!.Bangou + " を更新します。よろしいですか？"
+                : "出荷予定を追加します（出荷No・枝番は登録のときに自動で振ります）。よろしいですか？";
+        }
+
+        /// <summary>
+        /// 登録する。キーがあれば更新（予定数量・開始時刻・備考だけ。出荷日・契約・配合はキーなので変えない）、
+        /// なければ追加（キーは GetFuriKey で自動で振る）。登録した予定のキーを返す。
+        /// 更新のとき、その予定がなければ（ほかの PC が削除したなど）例外にする。
+        /// 追加のとき、同じ出荷日・契約・配合の予定がすでにあれば例外にする
+        /// </summary>
+        internal static YoteiKey SaveYotei(YoteiData data)
+        {
+            if (data.Key != null)
+            {
+                UpdateYotei(data.Key, data);
+                return data.Key;
             }
 
-            int newNo = 0;
+            YoteiKey? newKey = null;
             DbAccess.RunInTransaction((cn, tran) =>
             {
+                // 画面でも調べるが、調べた後にほかの PC が同じ予定を足すことがあるので、登録のトランザクションの中でも調べる
+                YoteiKey? jufuku = GetJufukuKey(cn, tran, data.ShukkaBi, data.KeiyakuCd, data.HaigoNo);
+                if (jufuku != null)
+                {
+                    throw new InvalidOperationException("出荷日 " + data.ShukkaBi + " に、同じ契約・配合の出荷予定（出荷No " + jufuku.Bangou + "）がすでにあります。");
+                }
+                newKey = GetFuriKey(cn, tran, data.ShukkaBi, data.KeiyakuCd);
                 DbAccess.Execute(cn, tran,
-                    "INSERT INTO T_YOTEI (SHUKKA_BI, KEIYAKU_CD, HAIGO_NO, YOTEI_SURYO, KAISHI_JIKOKU, BIKO) " +
-                    "VALUES (@SHUKKA_BI, @KEIYAKU_CD, @HAIGO_NO, @YOTEI_SURYO, @KAISHI_JIKOKU, @BIKO)",
-                    DbAccess.P("@SHUKKA_BI", data.ShukkaBi), DbAccess.P("@KEIYAKU_CD", data.KeiyakuCd),
-                    DbAccess.P("@HAIGO_NO", data.HaigoNo), DbAccess.P("@YOTEI_SURYO", data.YoteiSuryo),
-                    DbAccess.P("@KAISHI_JIKOKU", data.KaishiJikoku), DbAccess.P("@BIKO", data.Biko));
-                // 同じ接続で、いま振られた予定番号を取る
-                newNo = Convert.ToInt32(DbAccess.Scalar(cn, tran, "SELECT last_insert_rowid()"));
+                    "INSERT INTO T_YOTEI (SHUKKA_BI, SHUKKA_NO, EDABAN, KEIYAKU_CD, HAIGO_NO, YOTEI_SURYO, KAISHI_JIKOKU, BIKO) " +
+                    "VALUES (@SHUKKA_BI, @SHUKKA_NO, @EDABAN, @KEIYAKU_CD, @HAIGO_NO, @YOTEI_SURYO, @KAISHI_JIKOKU, @BIKO)",
+                    newKey.P(DbAccess.P("@KEIYAKU_CD", data.KeiyakuCd), DbAccess.P("@HAIGO_NO", data.HaigoNo),
+                        DbAccess.P("@YOTEI_SURYO", data.YoteiSuryo), DbAccess.P("@KAISHI_JIKOKU", data.KaishiJikoku),
+                        DbAccess.P("@BIKO", data.Biko)));
             });
-            return newNo;
+            return newKey!;
+        }
+
+        /// <summary>予定数量・開始時刻・備考を更新する。更新した件数が 0 件（予定がない）なら例外にする</summary>
+        private static void UpdateYotei(YoteiKey key, YoteiData data)
+        {
+            DbAccess.RunInTransaction((cn, tran) =>
+            {
+                int kensu = DbAccess.Execute(cn, tran,
+                    "UPDATE T_YOTEI SET YOTEI_SURYO = @YOTEI_SURYO, KAISHI_JIKOKU = @KAISHI_JIKOKU, BIKO = @BIKO WHERE " + YoteiKey.WHERE,
+                    key.P(DbAccess.P("@YOTEI_SURYO", data.YoteiSuryo), DbAccess.P("@KAISHI_JIKOKU", data.KaishiJikoku),
+                        DbAccess.P("@BIKO", data.Biko)));
+                if (kensu == 0)
+                {
+                    throw new InvalidOperationException("出荷日 " + key.ShukkaBi + " の出荷No " + key.Bangou +
+                        " の予定がありません（ほかの PC で削除されたかもしれません）。");
+                }
+            });
         }
 
         /// <summary>
         /// 削除できない理由を返す。削除できるときは null。
-        /// 出荷実績で使われている予定は削除できない
+        /// 出荷実績（伝票）がある予定は削除できない
         /// </summary>
-        internal static string? GetSakujoFukaRiyu(int yoteiNo)
+        internal static string? GetSakujoFukaRiyu(YoteiKey key)
         {
-            long jisseki = DbHojo.Count("SELECT COUNT(*) FROM T_JISSEKI WHERE YOTEI_NO = @YOTEI_NO", DbAccess.P("@YOTEI_NO", yoteiNo));
+            using var cn = DbAccess.GetConnection();
+            return GetSakujoFukaRiyu(cn, null, key);
+        }
+
+        private static string? GetSakujoFukaRiyu(SqliteConnection cn, SqliteTransaction? tran, YoteiKey key)
+        {
+            long jisseki = DbHojo.Count(cn, tran, "SELECT COUNT(*) FROM T_JISSEKI WHERE " + YoteiKey.WHERE, key.P());
             if (jisseki > 0)
             {
-                return "この予定は出荷実績（" + jisseki + " 件）で使われているため、削除できません。";
+                return "この予定には出荷実績（" + jisseki + " 件）があるため、削除できません。";
             }
             return null;
         }
 
-        /// <summary>削除する（削除できるかは GetSakujoFukaRiyu で先に調べること）</summary>
-        internal static void DeleteYotei(int yoteiNo)
+        /// <summary>
+        /// 削除する。その予定の出荷指示配合値も消す。画面では GetSakujoFukaRiyu で先に調べるが、調べた後にほかの PC が
+        /// 伝票を足すことがあるので、削除のトランザクションの中でも調べ直し、削除できなければ例外にする
+        /// </summary>
+        internal static void DeleteYotei(YoteiKey key)
         {
-            DbAccess.Execute("DELETE FROM T_YOTEI WHERE YOTEI_NO = @YOTEI_NO", DbAccess.P("@YOTEI_NO", yoteiNo));
+            DbAccess.RunInTransaction((cn, tran) =>
+            {
+                string? riyu = GetSakujoFukaRiyu(cn, tran, key);
+                if (riyu != null)
+                {
+                    throw new InvalidOperationException(riyu);
+                }
+                DbAccess.Execute(cn, tran, "DELETE FROM T_YOTEI_SHIJI WHERE " + YoteiKey.WHERE, key.P());
+                DbAccess.Execute(cn, tran, "DELETE FROM T_YOTEI WHERE " + YoteiKey.WHERE, key.P());
+            });
         }
     }
 }

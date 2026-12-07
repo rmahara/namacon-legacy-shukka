@@ -30,9 +30,9 @@ namespace LegacyShukka.Shukka
         {
             DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
-            lblYoteiNo = new Label();
-            txtYoteiNo = new TextBox();
-            lblYoteiNoSetsumei = new Label();
+            lblShukkaNo = new Label();
+            txtShukkaNo = new TextBox();
+            lblShukkaNoSetsumei = new Label();
             lblShukkaBi = new Label();
             txtShukkaBi = new TextBox();
             lblKeiyaku = new Label();
@@ -52,7 +52,7 @@ namespace LegacyShukka.Shukka
             btnSakujo = new Button();
             btnTojiru = new Button();
             dgvIchiran = new DataGridView();
-            colYoteiNo = new DataGridViewTextBoxColumn();
+            colShukkaNo = new DataGridViewTextBoxColumn();
             colShukkaBi = new DataGridViewTextBoxColumn();
             colKaishiJikoku = new DataGridViewTextBoxColumn();
             colKeiyakuCd = new DataGridViewTextBoxColumn();
@@ -64,33 +64,33 @@ namespace LegacyShukka.Shukka
             ((System.ComponentModel.ISupportInitialize)dgvIchiran).BeginInit();
             SuspendLayout();
             //
-            // lblYoteiNo
+            // lblShukkaNo
             //
-            lblYoteiNo.AutoSize = true;
-            lblYoteiNo.Location = new Point(20, 18);
-            lblYoteiNo.Name = "lblYoteiNo";
-            lblYoteiNo.Size = new Size(53, 12);
-            lblYoteiNo.TabIndex = 0;
-            lblYoteiNo.Text = "予定番号";
+            lblShukkaNo.AutoSize = true;
+            lblShukkaNo.Location = new Point(20, 18);
+            lblShukkaNo.Name = "lblShukkaNo";
+            lblShukkaNo.Size = new Size(53, 12);
+            lblShukkaNo.TabIndex = 0;
+            lblShukkaNo.Text = "出荷No";
             //
-            // txtYoteiNo
+            // txtShukkaNo
             //
-            txtYoteiNo.Location = new Point(120, 15);
-            txtYoteiNo.Name = "txtYoteiNo";
-            txtYoteiNo.ReadOnly = true;
-            txtYoteiNo.Size = new Size(60, 19);
-            txtYoteiNo.TabIndex = 1;
-            txtYoteiNo.TabStop = false;
-            txtYoteiNo.TextAlign = HorizontalAlignment.Right;
+            txtShukkaNo.Location = new Point(120, 15);
+            txtShukkaNo.Name = "txtShukkaNo";
+            txtShukkaNo.ReadOnly = true;
+            txtShukkaNo.Size = new Size(60, 19);
+            txtShukkaNo.TabIndex = 1;
+            txtShukkaNo.TabStop = false;
+            txtShukkaNo.TextAlign = HorizontalAlignment.Right;
             //
-            // lblYoteiNoSetsumei
+            // lblShukkaNoSetsumei
             //
-            lblYoteiNoSetsumei.AutoSize = true;
-            lblYoteiNoSetsumei.Location = new Point(190, 18);
-            lblYoteiNoSetsumei.Name = "lblYoteiNoSetsumei";
-            lblYoteiNoSetsumei.Size = new Size(173, 12);
-            lblYoteiNoSetsumei.TabIndex = 2;
-            lblYoteiNoSetsumei.Text = "（新規のときは登録時に自動で振ります）";
+            lblShukkaNoSetsumei.AutoSize = true;
+            lblShukkaNoSetsumei.Location = new Point(190, 18);
+            lblShukkaNoSetsumei.Name = "lblShukkaNoSetsumei";
+            lblShukkaNoSetsumei.Size = new Size(389, 12);
+            lblShukkaNoSetsumei.TabIndex = 2;
+            lblShukkaNoSetsumei.Text = "（出荷No-枝番。新規のときは出荷日・契約・配合から登録時に自動で振ります）";
             //
             // lblShukkaBi
             //
@@ -270,7 +270,7 @@ namespace LegacyShukka.Shukka
             dgvIchiran.AllowUserToResizeRows = false;
             dgvIchiran.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvIchiran.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colYoteiNo, colShukkaBi, colKaishiJikoku, colKeiyakuCd, colGenbaMei, colHaigoNo, colYobikata, colYoteiSuryo, colBiko });
+            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colShukkaBi, colShukkaNo, colKaishiJikoku, colKeiyakuCd, colGenbaMei, colHaigoNo, colYobikata, colYoteiSuryo, colBiko });
             dgvIchiran.Location = new Point(12, 250);
             dgvIchiran.MultiSelect = false;
             dgvIchiran.Name = "dgvIchiran";
@@ -282,15 +282,15 @@ namespace LegacyShukka.Shukka
             dgvIchiran.CellClick += dgvIchiran_CellClick;
             dgvIchiran.SelectionChanged += dgvIchiran_SelectionChanged;
             //
-            // colYoteiNo
+            // colShukkaNo
             //
             dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleRight;
-            colYoteiNo.DefaultCellStyle = dataGridViewCellStyle1;
-            colYoteiNo.DataPropertyName = "YOTEI_NO";
-            colYoteiNo.HeaderText = "予定番号";
-            colYoteiNo.Name = "colYoteiNo";
-            colYoteiNo.ReadOnly = true;
-            colYoteiNo.Width = 70;
+            colShukkaNo.DefaultCellStyle = dataGridViewCellStyle1;
+            colShukkaNo.DataPropertyName = "YOTEI_BANGOU";
+            colShukkaNo.HeaderText = "出荷No";
+            colShukkaNo.Name = "colShukkaNo";
+            colShukkaNo.ReadOnly = true;
+            colShukkaNo.Width = 70;
             //
             // colShukkaBi
             //
@@ -384,9 +384,9 @@ namespace LegacyShukka.Shukka
             Controls.Add(lblKeiyaku);
             Controls.Add(txtShukkaBi);
             Controls.Add(lblShukkaBi);
-            Controls.Add(lblYoteiNoSetsumei);
-            Controls.Add(txtYoteiNo);
-            Controls.Add(lblYoteiNo);
+            Controls.Add(lblShukkaNoSetsumei);
+            Controls.Add(txtShukkaNo);
+            Controls.Add(lblShukkaNo);
             Font = new Font("MS UI Gothic", 9F, FontStyle.Regular, GraphicsUnit.Point, 128);
             MinimumSize = new Size(640, 420);
             Name = "FrmYotei";
@@ -401,9 +401,9 @@ namespace LegacyShukka.Shukka
 
         #endregion
 
-        private Label lblYoteiNo;
-        private TextBox txtYoteiNo;
-        private Label lblYoteiNoSetsumei;
+        private Label lblShukkaNo;
+        private TextBox txtShukkaNo;
+        private Label lblShukkaNoSetsumei;
         private Label lblShukkaBi;
         private TextBox txtShukkaBi;
         private Label lblKeiyaku;
@@ -423,7 +423,7 @@ namespace LegacyShukka.Shukka
         private Button btnSakujo;
         private Button btnTojiru;
         private DataGridView dgvIchiran;
-        private DataGridViewTextBoxColumn colYoteiNo;
+        private DataGridViewTextBoxColumn colShukkaNo;
         private DataGridViewTextBoxColumn colShukkaBi;
         private DataGridViewTextBoxColumn colKaishiJikoku;
         private DataGridViewTextBoxColumn colKeiyakuCd;

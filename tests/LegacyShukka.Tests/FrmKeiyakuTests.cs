@@ -73,7 +73,7 @@ public sealed class FrmKeiyakuTests : GamenTestBase
     {
         FrmKeiyaku.SaveKeiyaku(NewData("K900"), true);
         Common.DbAccess.Execute(
-            "INSERT INTO T_YOTEI (SHUKKA_BI, KEIYAKU_CD, HAIGO_NO, YOTEI_SURYO) VALUES ('2026-12-10', 'K900', 'A04163', 1)");
+            "INSERT INTO T_YOTEI (SHUKKA_BI, SHUKKA_NO, EDABAN, KEIYAKU_CD, HAIGO_NO, YOTEI_SURYO) VALUES ('2026-12-10', 1, 1, 'K900', 'A04163', 1)");
 
         Assert.NotNull(FrmKeiyaku.GetSakujoFukaRiyu("K900"));
     }

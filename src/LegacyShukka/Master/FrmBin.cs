@@ -203,7 +203,6 @@ namespace LegacyShukka.Master
             cboZairyoKbn.SelectedIndex = -1;
             txtZairyoMei.Text = "";
             txtKeiryoKeta.Text = "";
-            txtTanniKeta.Text = "";
             txtBinKigo.Text = "";
             chkShiyoFlg.Checked = true;
         }
@@ -223,7 +222,6 @@ namespace LegacyShukka.Master
             GamenUtil.SelectCombo(cboZairyoKbn, DbAccess.ToStr(drv["ZAIRYO_KBN"]));
             txtZairyoMei.Text = DbAccess.ToStr(drv["ZAIRYO_MEI"]);
             txtKeiryoKeta.Text = DbAccess.ToStr(drv["KEIRYO_KETA"]);
-            txtTanniKeta.Text = DbAccess.ToStr(drv["TANNI_KETA"]);
             txtBinKigo.Text = DbAccess.ToStr(drv["BIN_KIGO"]);
             chkShiyoFlg.Checked = DbAccess.ToInt(drv["SHIYO_FLG"]) == 1;
         }
@@ -237,8 +235,7 @@ namespace LegacyShukka.Master
                 && GamenUtil.CheckCombo(this, cboZairyoKbn, "材料区分")
                 && GamenUtil.CheckMojiretsu(this, txtZairyoMei, "材料名", true, KETA_ZAIRYO_MEI)
                 && CheckBinKigo()
-                && CheckKeta(txtKeiryoKeta, "計量値の小数桁")
-                && CheckKeta(txtTanniKeta, "単位量の小数桁");
+                && CheckKeta(txtKeiryoKeta, "計量値の小数桁");
         }
 
         /// <summary>
@@ -317,7 +314,6 @@ namespace LegacyShukka.Master
                 ZairyoKbn = NyuryokuCheck.ToInt(DbAccess.ToStr(cboZairyoKbn.SelectedValue)),
                 ZairyoMei = txtZairyoMei.Text.Trim(),
                 KeiryoKeta = NyuryokuCheck.ToInt(txtKeiryoKeta.Text),
-                TanniKeta = NyuryokuCheck.ToInt(txtTanniKeta.Text),
                 IsShiyo = chkShiyoFlg.Checked,
                 BinKigo = txtBinKigo.Text.Trim(),
             };

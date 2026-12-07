@@ -75,7 +75,7 @@ public class NyuryokuCheckTests
     }
 
     [Theory]
-    [InlineData("901-02", true)]
+    [InlineData("K-001", true)]
     [InlineData("A04163", true)]
     [InlineData("K 01", false)]
     [InlineData("Ｋ００１", false)]

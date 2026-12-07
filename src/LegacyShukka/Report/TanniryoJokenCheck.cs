@@ -65,19 +65,38 @@ public static class TanniryoJokenCheck
     }
 
     /// <summary>
-    /// 出荷No の範囲をチェックする（どちらかが空欄ならチェックしない）。エラーならメッセージ、問題なければ null。
-    /// 比べ方は DB（SQLite の文字列の比較）と同じ文字コード順
+    /// 出荷No の範囲をチェックする。入力した方は「001」「001-01」「001-01-02」（出荷No、出荷No-枝番、伝票番号）の形であること。
+    /// 両方入力したときは開始が終了より後でないこと。帳票の SQL（TanniryoCalc.GetDenpyoList）は伝票番号の先頭を
+    /// それぞれの入力の長さだけ切り出して比べるので、ここでも短い方の長さまでを文字コード順で比べる
+    /// （例: 開始「002-01」・終了「002」は 002-01 の伝票が出るのでエラーにしない）。
+    /// エラーならメッセージ、問題なければ null
     /// </summary>
     public static string? CheckShukkaNo(string? from, string? to)
     {
+        foreach (string? s in new[] { from, to })
+        {
+            if (!string.IsNullOrWhiteSpace(s) && !IsShukkaNoKatachi(s.Trim()))
+            {
+                return "出荷No は 001、001-01、001-01-02 の形（出荷No、出荷No-枝番、伝票番号）で入力してください。";
+            }
+        }
         if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to))
         {
             return null;
         }
-        if (string.CompareOrdinal(from.Trim(), to.Trim()) > 0)
+        string kaishi = from.Trim();
+        string shuryo = to.Trim();
+        int nagasa = Math.Min(kaishi.Length, shuryo.Length);
+        if (string.CompareOrdinal(kaishi, 0, shuryo, 0, nagasa) > 0)
         {
             return "出荷No の開始が終了より後になっています。";
         }
         return null;
+    }
+
+    /// <summary>「001」「001-01」「001-01-02」の形か（数字3桁、続けて「-」と数字2桁（100 以上は3桁）を2つまで）</summary>
+    private static bool IsShukkaNoKatachi(string s)
+    {
+        return System.Text.RegularExpressions.Regex.IsMatch(s, @"^[0-9]{3}(-[0-9]{2,3}){0,2}$");
     }
 }

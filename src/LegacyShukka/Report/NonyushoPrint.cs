@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Drawing.Printing;
+using LegacyShukka.Common;
 
 namespace LegacyShukka.Report
 {
@@ -63,10 +64,11 @@ namespace LegacyShukka.Report
             Document.Dispose();
         }
 
-        /// <summary>PDF の初期ファイル名（納入書_{出荷No}.pdf）</summary>
-        public static string GetPdfFileMei(string shukkaNo)
+        /// <summary>PDF の初期ファイル名（納入書_{出荷日}_{伝票番号}.pdf。伝票番号は日ごとに 001 からなので出荷日を付ける）</summary>
+        public static string GetPdfFileMei(DenpyoKey key)
         {
-            return "納入書_" + shukkaNo + ".pdf";
+            ArgumentNullException.ThrowIfNull(key);
+            return "納入書_" + key.ShukkaBi + "_" + key.Bangou + ".pdf";
         }
 
         /// <summary>

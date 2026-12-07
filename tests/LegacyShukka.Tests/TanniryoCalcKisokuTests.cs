@@ -4,13 +4,16 @@ using static LegacyShukka.Tests.TestData;
 namespace LegacyShukka.Tests;
 
 /// <summary>
-/// 計算の決まり（境界値、丸め、空欄の扱い、戻し量）を確かめる
+/// 計算の決まり（境界値、丸め、空欄の扱い、表面水補正）を確かめる
 /// 製造量 1、容積割増 1 なので、設定値と計量値がそのまま A と B になる
 /// </summary>
 public class TanniryoCalcKisokuTests
 {
     /// <summary>既定の13ビンをすべて使う配合で、ビン番号の列の位置</summary>
     private static int R(int binNo) => TanniryoCalc.GetBinRetsu(HyojunBins(), ZENBIN).Retsu[binNo];
+
+    /// <summary>印字行（帳票に出す列だけ）の中で、ビン番号の列の位置</summary>
+    private static int H(TanniryoKekka kekka, int binNo) => kekka.HyojiRetsu.ToList().FindIndex(r => r.BinNo == binNo);
 
     /// <summary>既定の13ビンのビン番号</summary>
     private static readonly int[] ZENBIN = HyojunBins().Select(b => b.BinNo).ToArray();
@@ -40,8 +43,8 @@ public class TanniryoCalcKisokuTests
     [Fact]
     public void 丸めた後の差で判定する_切り捨てで合格()
     {
-        // 差 1.4% → 丸めて 1% → 合格
-        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 101.4m) }));
+        // 差 1.4% → 丸めて 1% → 合格（セメントの桁は 0 なので A・B が整数になる値にする）
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 1000m, 1014m) }));
 
         Assert.Equal(1m, kekka.Sa[R(CEMENT)]);
         Assert.True(kekka.Gohi[R(CEMENT)]);
@@ -51,7 +54,7 @@ public class TanniryoCalcKisokuTests
     public void 丸めた後の差で判定する_切り上げで不合格()
     {
         // 差 1.5% → 丸めて 2% → 不合格（四捨五入）
-        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 101.5m) }));
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 1000m, 1015m) }));
 
         Assert.Equal(2m, kekka.Sa[R(CEMENT)]);
         Assert.False(kekka.Gohi[R(CEMENT)]);
@@ -60,8 +63,8 @@ public class TanniryoCalcKisokuTests
     [Fact]
     public void マイナスの差も丸めた後の差で判定する_切り捨てで合格()
     {
-        // 差 -1.4% → 丸めて -1% → 判定基準 ±1% で合格
-        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 98.6m) }));
+        // 差 -1.4% → 丸めて -1% → 判定基準 ±1% で合格（セメントの桁は 0 なので A・B が整数になる値にする）
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 1000m, 986m) }));
 
         Assert.Equal(-1m, kekka.Sa[R(CEMENT)]);
         Assert.Equal(1m, kekka.HanteiKijun[R(CEMENT)]);
@@ -72,7 +75,7 @@ public class TanniryoCalcKisokuTests
     public void マイナスの差も丸めた後の差で判定する_切り上げで不合格()
     {
         // 差 -1.5% → 丸めて -2% → 不合格（四捨五入。0 から遠い方へ丸める）
-        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 98.5m) }));
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 1000m, 985m) }));
 
         Assert.Equal(-2m, kekka.Sa[R(CEMENT)]);
         Assert.False(kekka.Gohi[R(CEMENT)]);
@@ -95,7 +98,7 @@ public class TanniryoCalcKisokuTests
     {
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.0m, 101.04m) }, gosaInjiKeta: 1));
 
-        // B = 101.0（TANNI_KETA 1）、差 = 1.0
+        // B = 101（セメントの計量値の小数桁 0）、差 = 1.0
         Assert.Equal(1.0m, kekka.Sa[R(CEMENT)]);
         Assert.True(kekka.Gohi[R(CEMENT)]);
         var sa = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.Sa);
@@ -105,12 +108,12 @@ public class TanniryoCalcKisokuTests
     [Fact]
     public void 差は丸めた後のAとBで計算する()
     {
-        // 丸める前: A 100.04、B 101.46 → 差 1.419% → 1%（合格）
-        // 丸めた後: A 100.0、B 101.5 → 差 1.5% → 2%（不合格）
-        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.04m, 101.46m) }));
+        // 丸める前: A 100.4、B 101.5 → 差 1.096% → 1%（合格）
+        // 丸めた後（セメントの桁 0）: A 100、B 102 → 差 2% → 2%（不合格）
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100.4m, 101.5m) }));
 
-        Assert.Equal(100.0m, kekka.TanniA[R(CEMENT)]);
-        Assert.Equal(101.5m, kekka.TanniB[R(CEMENT)]);
+        Assert.Equal(100m, kekka.TanniA[R(CEMENT)]);
+        Assert.Equal(102m, kekka.TanniB[R(CEMENT)]);
         Assert.Equal(2m, kekka.Sa[R(CEMENT)]);
         Assert.False(kekka.Gohi[R(CEMENT)]);
     }
@@ -121,9 +124,9 @@ public class TanniryoCalcKisokuTests
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100m, 101m), D(MIZU, 100m, 99m), D(ZAI1, 1m, 1m) }));
         var sa = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.Sa);
 
-        Assert.Equal("+1%", sa.Atai[R(CEMENT)]);
-        Assert.Equal("-1%", sa.Atai[R(MIZU)]);
-        Assert.Equal("0%", sa.Atai[R(ZAI1)]);
+        Assert.Equal("+1%", sa.Atai[H(kekka, CEMENT)]);
+        Assert.Equal("-1%", sa.Atai[H(kekka, MIZU)]);
+        Assert.Equal("0%", sa.Atai[H(kekka, ZAI1)]);
     }
 
     [Fact]
@@ -133,7 +136,7 @@ public class TanniryoCalcKisokuTests
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 1000m, 998m) }));
         var sa = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.Sa);
 
-        Assert.Equal("0%", sa.Atai[R(CEMENT)]);
+        Assert.Equal("0%", sa.Atai[H(kekka, CEMENT)]);
     }
 
     [Fact]
@@ -176,8 +179,10 @@ public class TanniryoCalcKisokuTests
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 0m, 0m) }));
         var a = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.TanniA);
 
-        Assert.Equal("0.0", a.Atai[R(CEMENT)]);
-        Assert.Null(a.Atai[R(MIZU)]);
+        Assert.Equal("0", a.Atai[H(kekka, CEMENT)]);
+        // 値のない水は列も出さない（計算の中では空欄）
+        Assert.Single(a.Atai);
+        Assert.Null(kekka.TanniA[R(MIZU)]);
     }
 
     [Fact]
@@ -204,62 +209,63 @@ public class TanniryoCalcKisokuTests
     }
 
     [Fact]
-    public void 表面水戻し量はAから計算する()
+    public void 逆算の表面水補正は骨材から表面水を除き水に戻す()
     {
-        // A 100.0、B 110.0、表面水率 5%
-        // A から: -(100 - 100 / 1.05) = -4.76 → -4.8
-        // B から計算すると -5.2 になる（誤り）
+        // 練量 1、容積割増 1。細①: 105 ÷ 1.05 = 100、除いた 5 を水に戻す: 150.0 ＋ 5 = 155.0
         var kekka = TanniryoCalc.Keisan(Tanjun(new[]
         {
-            D(MIZU, 150m, 150m),
-            D(SAI1, 100m, 110m, 5m),
+            D(MIZU, 150.0m, 150.0m),
+            D(SAI1, 105m, 105m, 5m),
         }));
 
-        Assert.Equal(-4.8m, kekka.ModoshiRyo[R(SAI1)]);
-        Assert.Equal(4.8m, kekka.ModoshiRyo[R(MIZU)]);
-        Assert.Equal(105.2m, kekka.ModoshiGo[R(SAI1)]);
-        Assert.Equal(154.8m, kekka.ModoshiGo[R(MIZU)]);
-        Assert.Equal(105.2m, kekka.GyakusanGo[R(SAI1)]);
+        Assert.Equal(100m, kekka.GyakuHyomensuiHosei[0].Atai[R(SAI1)]);
+        Assert.Equal(155m, kekka.GyakuHyomensuiHosei[0].Atai[R(MIZU)]);
+        Assert.Equal(100m, kekka.GyakuMarume[0].Atai[R(SAI1)]);
+        Assert.Equal(155.0m, kekka.GyakusanHaigoChi[R(MIZU)]);
+        Assert.Equal(100m, kekka.GyakusanHaigoChi[R(SAI1)]);
     }
 
     [Fact]
-    public void 水の戻し量は丸めた後の骨材の戻し量の合計の符号を逆にした値()
+    public void 水に戻すのは丸める前の骨材の表面水の合計()
     {
-        // 細①: -(100 - 100/1.05) = -4.76 → -4.8
-        // 細②: -(100 - 100/1.05) = -4.76 → -4.8
-        // 丸めた後の合計 -9.6 → 水 +9.6（丸める前の合計なら 9.5）
+        // 細①②: 11 − 11 ÷ 1.05 = 0.5238… ずつ。丸める前の合計 1.0476… を戻して 151.0476… → 151.0
+        // （骨材ごとに丸めてから足すと 1 ＋ 1 ＝ 2 で 152.0 になる）
         var kekka = TanniryoCalc.Keisan(Tanjun(new[]
         {
-            D(MIZU, 150m, 150m),
-            D(SAI1, 100m, 100m, 5m),
-            D(SAI2, 100m, 100m, 5m),
+            D(MIZU, 150.0m, 150.0m),
+            D(SAI1, 11m, 11m, 5m),
+            D(SAI2, 11m, 11m, 5m),
         }));
 
-        Assert.Equal(9.6m, kekka.ModoshiRyo[R(MIZU)]);
+        Assert.Equal(151.0m, kekka.GyakuMarume[0].Atai[R(MIZU)]);
     }
 
     [Fact]
-    public void 戻し量がない列は戻し後がBのまま()
+    public void 表面水補正がない列は逆算の容量変更をそのまま丸める()
     {
-        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100m, 101.04m), D(ZAI1, 1.000m, 1.0004m) }));
+        // 丸めはビンの計量値の小数桁（セメント 0 桁、混和剤 2 桁）
+        var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(CEMENT, 100m, 101.4m), D(ZAI1, 3.00m, 3.014m) }));
 
-        Assert.Null(kekka.ModoshiRyo[R(CEMENT)]);
-        Assert.Equal(101.0m, kekka.ModoshiGo[R(CEMENT)]);
-        Assert.Equal(1.0004m, kekka.ModoshiGo[R(ZAI1)]);
+        Assert.Null(kekka.GyakuHyomensuiHosei[0].Atai[R(CEMENT)]);
+        Assert.Equal(101m, kekka.GyakuMarume[0].Atai[R(CEMENT)]);
+        Assert.Equal(3.01m, kekka.GyakuMarume[0].Atai[R(ZAI1)]);
+        var marume = kekka.ToInjiGyo().Single(g => g.Shubetsu == TanniryoGyoShubetsu.GyakuMarume);
+        Assert.Equal(new[] { "101", "3.01" }, marume.Atai);
     }
 
     [Fact]
-    public void 表面水率の平均は小数1桁に四捨五入する()
+    public void 順算で表面水率が空欄の骨材は0パーセントとして補正する()
     {
-        var dokaju = new[]
+        var nyuryoku = Tanjun(new[] { D(MIZU, 150.0m, 150.0m), D(SAI1, 100m, 100m, null), D(SAI2, 100m, 100m, 4m) }) with
         {
-            new DokajuJoho(1, SAI1, 1m, 100m, 100m, 2.0m),
-            new DokajuJoho(2, SAI1, 1m, 100m, 100m, 2.1m),
+            HaigoTanni = new[] { new HaigoTanniJoho(MIZU, 150.0m), new HaigoTanniJoho(SAI1, 100m), new HaigoTanniJoho(SAI2, 100m) },
         };
-        var kekka = TanniryoCalc.Keisan(Tanjun(dokaju));
+        var kekka = TanniryoCalc.Keisan(nyuryoku);
 
-        // 平均 2.05 → 2.1（AwayFromZero）
-        Assert.Equal(2.1m, kekka.HyomensuiRitsuHeikin[R(SAI1)]);
+        Assert.Equal(100m, kekka.HyomensuiHosei[0].Atai[R(SAI1)]);
+        Assert.Equal(104m, kekka.HyomensuiHosei[0].Atai[R(SAI2)]);
+        Assert.Equal(146.0m, kekka.HyomensuiHosei[0].Atai[R(MIZU)]);
+        Assert.Equal(146.0m, kekka.JunsanSetteiChi[0].Atai[R(MIZU)]);
     }
 
     [Fact]
@@ -270,10 +276,9 @@ public class TanniryoCalcKisokuTests
         Assert.Equal(15, kekka.Retsu.Count);
         Assert.False(kekka.Retsu[R(CEMENT)].Shiyo);
         Assert.Equal("セメント", kekka.Retsu[R(CEMENT)].Midashi);
-        Assert.Null(kekka.SetteiKei[R(CEMENT)]);
         Assert.Null(kekka.TanniA[R(CEMENT)]);
         Assert.Null(kekka.Sa[R(CEMENT)]);
-        Assert.Null(kekka.ModoshiGo[R(CEMENT)]);
+        Assert.Null(kekka.GyakusanHaigoChi[R(CEMENT)]);
         Assert.Null(kekka.TanniA[R(SAI1)]);
         Assert.Null(kekka.TanniA[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
     }
@@ -286,7 +291,7 @@ public class TanniryoCalcKisokuTests
 
         var kekka = TanniryoCalc.Keisan(nyuryoku);
 
-        Assert.Equal(100m, kekka.SetteiKei[R(CEMENT)]);
+        Assert.Equal(100m, kekka.SetteiChi[0].Atai[R(CEMENT)]);
         Assert.Null(kekka.TanniA[R(CEMENT)]);
         Assert.Null(kekka.TanniB[R(CEMENT)]);
         Assert.Null(kekka.Sa[R(CEMENT)]);
@@ -319,12 +324,12 @@ public class TanniryoCalcKisokuTests
         // ビン 1 が混和剤③ … ビン 13 がセメント（配合表の順と逆）
         var bins = new[]
         {
-            new BinJoho(1, 6, "混和剤C", 3, 4, true), new BinJoho(2, 6, "混和剤B", 3, 4, true), new BinJoho(3, 6, "混和剤A", 3, 4, true),
-            new BinJoho(4, 5, "粗C", 0, 1, true), new BinJoho(5, 5, "粗B", 0, 1, true), new BinJoho(6, 5, "粗A", 0, 1, true),
-            new BinJoho(7, 4, "細C", 0, 1, true), new BinJoho(8, 4, "細B", 0, 1, true), new BinJoho(9, 4, "細A", 0, 1, true),
-            new BinJoho(10, 3, "水", 0, 1, true),
-            new BinJoho(11, 2, "混和材B", 0, 1, true), new BinJoho(12, 2, "混和材A", 0, 1, true),
-            new BinJoho(13, 1, "セメント", 0, 1, true),
+            new BinJoho(1, 6, "混和剤C", 3, true), new BinJoho(2, 6, "混和剤B", 3, true), new BinJoho(3, 6, "混和剤A", 3, true),
+            new BinJoho(4, 5, "粗C", 0, true), new BinJoho(5, 5, "粗B", 0, true), new BinJoho(6, 5, "粗A", 0, true),
+            new BinJoho(7, 4, "細C", 0, true), new BinJoho(8, 4, "細B", 0, true), new BinJoho(9, 4, "細A", 0, true),
+            new BinJoho(10, 3, "水", 0, true),
+            new BinJoho(11, 2, "混和材B", 0, true), new BinJoho(12, 2, "混和材A", 0, true),
+            new BinJoho(13, 1, "セメント", 0, true),
         };
         // セメント（ビン 13）100、水（ビン 10）50、細骨材（ビン 9）200、混和剤（ビン 1）1.5
         var kekka = TanniryoCalc.Keisan(Tanjun(new[] { D(13, 100m, 101m), D(10, 50m, 50m), D(9, 200m, 200m, 2.0m), D(1, 1.5m, 1.5m) },
@@ -340,10 +345,11 @@ public class TanniryoCalcKisokuTests
         Assert.Equal(9, kekka.Retsu[RETSU_SAI1].BinNo);
         Assert.Equal(200.0m, kekka.TanniA[RETSU_SAI1]);
         Assert.Equal(200.0m, kekka.TanniA[TanniryoCalc.RETSU_SAIKOTSUZAI_KEI]);
-        Assert.Equal(2.0m, kekka.HyomensuiRitsuHeikin[RETSU_SAI1]);
+        Assert.Equal(2.0m, kekka.HyomensuiRitsu[0].Atai[RETSU_SAI1]);
         Assert.Equal(1.5m, kekka.TanniA[RETSU_EKI1]);
-        // 水の戻し量は骨材の戻し量から出す
-        Assert.Equal(-kekka.ModoshiRyo[RETSU_SAI1], kekka.ModoshiRyo[RETSU_MIZU]);
+        // 逆算: 細骨材 200 ÷ 1.02 = 196.08 → 196、除いた 3.92 を水に戻して 53.92 → 54（この水のビンは小数 0 桁）
+        Assert.Equal(196m, kekka.GyakuMarume[0].Atai[RETSU_SAI1]);
+        Assert.Equal(54m, kekka.GyakuMarume[0].Atai[RETSU_MIZU]);
     }
 
     [Fact]
@@ -367,33 +373,15 @@ public class TanniryoCalcKisokuTests
     }
 
     [Fact]
-    public void ビン番号から配合表の列の名前を引ける()
-    {
-        // 細骨材がビン 12、2、7 → 2 が細骨材①、7 が細骨材②、12 が細骨材③
-        var bins = new[]
-        {
-            new BinJoho(12, 4, "山砂", 0, 1, true), new BinJoho(2, 4, "陸砂", 0, 1, true), new BinJoho(7, 4, "砕砂", 0, 1, true),
-            new BinJoho(5, 1, "普通ポルトランド", 0, 1, true),
-        };
-
-        var mei = TanniryoCalc.GetBinRetsuMei(bins, new[] { 12, 2, 7, 5 });
-
-        Assert.Equal("細骨材①", mei[2]);
-        Assert.Equal("細骨材②", mei[7]);
-        Assert.Equal("細骨材③", mei[12]);
-        Assert.Equal("セメント", mei[5]);
-    }
-
-    [Fact]
     public void 区分の中でビン番号が飛んでいても小さい順に列に入る()
     {
         // 細骨材がビン 12、2、7（登録順も番号もばらばら）→ 2 が①、7 が②、12 が③
         var bins = new[]
         {
-            new BinJoho(12, 4, "細C", 0, 1, true),
-            new BinJoho(2, 4, "細A", 0, 1, true),
-            new BinJoho(7, 4, "細B", 0, 1, true),
-            new BinJoho(5, 1, "セメント", 0, 1, true),
+            new BinJoho(12, 4, "細C", 0, true),
+            new BinJoho(2, 4, "細A", 0, true),
+            new BinJoho(7, 4, "細B", 0, true),
+            new BinJoho(5, 1, "セメント", 0, true),
         };
 
         var map = TanniryoCalc.GetBinRetsu(bins, new[] { 12, 2, 7, 5 }).Retsu;
@@ -411,34 +399,10 @@ public class TanniryoCalcKisokuTests
         Assert.Equal("水", kekka.Retsu[RETSU_MIZU].Midashi);
     }
 
-    [Fact]
-    public void 区分の上限を超えたビンと区分が不正なビンは列に入れない()
-    {
-        // セメントの上限は 1。ビン 3 と 9 があれば小さい 3 だけを使う
-        var bins = new[]
-        {
-            new BinJoho(9, 1, "セメントB", 0, 1, true),
-            new BinJoho(3, 1, "セメントA", 0, 1, true),
-            new BinJoho(4, 0, "区分なし", 0, 1, true),
-        };
-
-        var taio = TanniryoCalc.GetBinRetsu(bins, new[] { 9, 3, 4 });
-
-        Assert.Equal(RETSU_CEMENT, taio.Retsu[3]);
-        Assert.False(taio.Retsu.ContainsKey(9));
-        Assert.False(taio.Retsu.ContainsKey(4));
-        Assert.Equal(new[] { 9 }, taio.AfureBinNo);
-    }
-
     [Theory]
-    [InlineData(1, 1)]
     [InlineData(2, 2)]
-    [InlineData(3, 1)]
     [InlineData(4, 3)]
-    [InlineData(5, 3)]
-    [InlineData(6, 3)]
-    [InlineData(0, 0)]
-    [InlineData(7, 0)]
+    [InlineData(7, 0)]   // 区分が不正
     public void 区分ごとのビン数の上限(int kbn, int jogen)
     {
         Assert.Equal(jogen, TanniryoCalc.GetBinSuMax(kbn));

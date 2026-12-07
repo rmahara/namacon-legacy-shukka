@@ -1,3 +1,4 @@
+using LegacyShukka.Common;
 using LegacyShukka.Report;
 
 namespace LegacyShukka.Tests;
@@ -40,24 +41,24 @@ internal static class TestData
     /// <summary>M_BIN の初期データと同じ13ビン（計量値の小数桁は水 1、混和剤 2、ほか 0）</summary>
     public static IReadOnlyList<BinJoho> HyojunBins(params int[] mishiyoBinNo)
     {
-        var defs = new (int No, string Mei, int Kbn, int KeiryoKeta, int TanniKeta)[]
+        var defs = new (int No, string Mei, int Kbn, int KeiryoKeta, string Kigo)[]
         {
-            (BIN_SO1, "粗骨材①", 5, 0, 1),
-            (BIN_SO2, "粗骨材②", 5, 0, 1),
-            (BIN_SO3, "粗骨材③", 5, 0, 1),
-            (BIN_SAI1, "細骨材①", 4, 0, 1),
-            (BIN_SAI2, "細骨材②", 4, 0, 1),
-            (BIN_SAI3, "細骨材③", 4, 0, 1),
-            (BIN_MIZU, "水", 3, 1, 1),
-            (BIN_CEMENT, "セメント", 1, 0, 1),
-            (BIN_ZAI1, "混和材①", 2, 0, 1),
-            (BIN_ZAI2, "混和材②", 2, 0, 1),
-            (BIN_EKI1, "混和剤①", 6, 2, 4),
-            (BIN_EKI2, "混和剤②", 6, 2, 4),
-            (BIN_EKI3, "混和剤③", 6, 2, 4),
+            (BIN_SO1, "粗骨材①", 5, 0, "G1"),
+            (BIN_SO2, "粗骨材②", 5, 0, "G2"),
+            (BIN_SO3, "粗骨材③", 5, 0, "G3"),
+            (BIN_SAI1, "細骨材①", 4, 0, "S1"),
+            (BIN_SAI2, "細骨材②", 4, 0, "S2"),
+            (BIN_SAI3, "細骨材③", 4, 0, "S3"),
+            (BIN_MIZU, "水", 3, 1, "W1"),
+            (BIN_CEMENT, "セメント", 1, 0, "C1"),
+            (BIN_ZAI1, "混和材①", 2, 0, "F1"),
+            (BIN_ZAI2, "混和材②", 2, 0, "F2"),
+            (BIN_EKI1, "混和剤①", 6, 2, "AE1"),
+            (BIN_EKI2, "混和剤②", 6, 2, "AE2"),
+            (BIN_EKI3, "混和剤③", 6, 2, "AE3"),
         };
         return defs
-            .Select(d => new BinJoho(d.No, d.Kbn, d.Mei, d.KeiryoKeta, d.TanniKeta, !mishiyoBinNo.Contains(d.No)))
+            .Select(d => new BinJoho(d.No, d.Kbn, d.Mei, d.KeiryoKeta, !mishiyoBinNo.Contains(d.No), d.Kigo))
             .ToList();
     }
 
@@ -81,16 +82,17 @@ internal static class TestData
         YosekiWarimashi: yosekiWarimashi);
 
     /// <summary>
-    /// 設計書9の1件目（出荷No 901-02）の入力
+    /// 設計書9の1件目（12/01 の伝票No 001-01-01）の入力。
+    /// 出荷指示配合値は水（172.0 → 173.0）と細骨材①（337 → 335）だけ配合計画値と違う
     /// </summary>
-    public static TanniryoNyuryoku Shukka90102()
+    public static TanniryoNyuryoku Shukka1201_001_01_01()
     {
         // 材料の並び: セメント、水、細①、細②、細③、粗①、粗②、混和剤①、混和剤②
         int[] bins = { BIN_CEMENT, BIN_MIZU, BIN_SAI1, BIN_SAI2, BIN_SAI3, BIN_SO1, BIN_SO2, BIN_EKI1, BIN_EKI2 };
         decimal[] keikaku = { 302m, 172.0m, 337m, 295m, 211m, 541m, 443m, 3.02m, 1.51m };
-        decimal?[] hiritsu = { null, null, 40m, 35m, 25m, 55m, 45m, null, null };
-        decimal[] settei1 = { 613m, 270.9m, 702m, 619m, 450m, 1105m, 911m, 6.13m, 3.07m };
-        decimal[] settei2 = { 536m, 245.4m, 612m, 540m, 392m, 967m, 795m, 5.36m, 2.68m };
+        decimal[] shiji = { 302m, 173.0m, 335m, 295m, 211m, 541m, 443m, 3.02m, 1.51m };
+        decimal[] settei1 = { 614m, 273.1m, 698m, 618m, 450m, 1105m, 912m, 6.14m, 3.06m };
+        decimal[] settei2 = { 537m, 247.3m, 608m, 539m, 392m, 967m, 795m, 5.37m, 2.68m };
         decimal[] keiryo1 = { 614m, 269.7m, 693m, 616m, 442m, 1102m, 918m, 6.08m, 3.04m };
         decimal[] keiryo2 = { 535m, 245.8m, 607m, 542m, 384m, 963m, 804m, 5.38m, 2.65m };
         decimal?[] sui1 = { null, null, 2.6m, 3.4m, 5.1m, 0.6m, 1.3m, null, null };
@@ -100,14 +102,14 @@ internal static class TestData
         var dokaju = new List<DokajuJoho>();
         for (int i = 0; i < bins.Length; i++)
         {
-            haigo.Add(new HaigoTanniJoho(bins[i], keikaku[i], hiritsu[i]));
-            dokaju.Add(new DokajuJoho(1, bins[i], 2.00m, settei1[i], keiryo1[i], sui1[i]));
-            dokaju.Add(new DokajuJoho(2, bins[i], 1.75m, settei2[i], keiryo2[i], sui2[i]));
+            haigo.Add(new HaigoTanniJoho(bins[i], keikaku[i], shiji[i]));
+            dokaju.Add(new DokajuJoho(1, bins[i], 2.00m, settei1[i], keiryo1[i], sui1[i], "08:12"));
+            dokaju.Add(new DokajuJoho(2, bins[i], 1.75m, settei2[i], keiryo2[i], sui2[i], "08:16"));
         }
 
         var header = Header(3.75m, 1.015m) with
         {
-            ShukkaNo = "901-02",
+            ShukkaNo = "001-01",
             HaigoNo = "A04163",
             ShaBan = "318",
             HatsuJikoku = "08:20",
@@ -137,6 +139,21 @@ internal static class TestData
     public static int RetsuOf(TanniryoKekka kekka, int binNo)
     {
         return kekka.Retsu.Single(r => !r.IsKei && r.BinNo == binNo).Index;
+    }
+
+    /// <summary>伝票のキー（出荷日と伝票番号。例: "2026-12-01", "001-01-02"）</summary>
+    public static DenpyoKey Dk(string shukkaBi, string denpyoNo)
+        => DenpyoKey.Parse(shukkaBi, denpyoNo) ?? throw new ArgumentException(denpyoNo);
+
+    /// <summary>予定のキー（出荷日と出荷No-枝番。例: "2026-12-01", "001-01"）</summary>
+    public static YoteiKey Yk(string shukkaBi, string yoteiNo)
+        => YoteiKey.Parse(shukkaBi, yoteiNo) ?? throw new ArgumentException(yoteiNo);
+
+    /// <summary>テストの SQL に書く、伝票のキーの条件（例: SHUKKA_BI = '2026-12-01' AND SHUKKA_NO = 1 AND EDABAN = 1 AND RUIKEI_DAISU = 2）</summary>
+    public static string DkWhere(string shukkaBi, string denpyoNo)
+    {
+        DenpyoKey k = Dk(shukkaBi, denpyoNo);
+        return "SHUKKA_BI = '" + k.ShukkaBi + "' AND SHUKKA_NO = " + k.ShukkaNo + " AND EDABAN = " + k.Edaban + " AND RUIKEI_DAISU = " + k.RuikeiDaisu;
     }
 
     /// <summary>1バッチ目のデータ1行</summary>

@@ -21,7 +21,7 @@ namespace LegacyShukka.Report
             ("200%", 2d),
         };
 
-        private readonly IReadOnlyList<string> _shukkaNoList;
+        private readonly IReadOnlyList<DenpyoKey> _denpyoList;
         private readonly bool _isKijunInji;
         private TanniryoPrint? _print;
         /// <summary>帳票に出していないビンの警告（開いたあとに1回だけ出す。なければ null）</summary>
@@ -31,22 +31,22 @@ namespace LegacyShukka.Report
         /// デザイナー用（対象なし）
         /// </summary>
         public FrmTanniryoPreview()
-            : this(Array.Empty<string>(), true)
+            : this(Array.Empty<DenpyoKey>(), true)
         {
         }
 
         /// <summary>
         /// 対象を指定して開く
         /// </summary>
-        /// <param name="shukkaNoList">対象の出荷No（出荷No 順。1件 1ページ）</param>
+        /// <param name="denpyoList">対象の伝票（出荷日・伝票番号の順。1件 1ページ以上）</param>
         /// <param name="isKijunInji">true: 合否判定基準の行を印字する</param>
-        public FrmTanniryoPreview(IReadOnlyList<string> shukkaNoList, bool isKijunInji)
+        public FrmTanniryoPreview(IReadOnlyList<DenpyoKey> denpyoList, bool isKijunInji)
         {
-            ArgumentNullException.ThrowIfNull(shukkaNoList);
+            ArgumentNullException.ThrowIfNull(denpyoList);
             InitializeComponent();
             // 画面のフォント（GamenFont.FONT_SIZE）にして、作業領域に収める
             GamenFont.Tekiyo(this);
-            _shukkaNoList = shukkaNoList;
+            _denpyoList = denpyoList;
             _isKijunInji = isKijunInji;
 
             cmbBairitsu.Items.AddRange(BAIRITSU_LIST.Select(b => (object)b.Mei).ToArray());
@@ -67,7 +67,7 @@ namespace LegacyShukka.Report
             try
             {
                 // 計算は先にすべて済ませておく（プレビューの描画中に DB の例外を出さないため）
-                var kekkaList = _shukkaNoList.Select(TanniryoCalc.Sakusei).ToList();
+                var kekkaList = _denpyoList.Select(TanniryoCalc.Sakusei).ToList();
                 _keikoku = GetKeikokuMessage(kekkaList);
                 _print = new TanniryoPrint(kekkaList, Settei.KaishaMei, _isKijunInji);
                 ppcPreview.Document = _print.Document;
@@ -92,12 +92,12 @@ namespace LegacyShukka.Report
 
         /// <summary>
         /// 表示する伝票の警告（TanniryoKekka.Keikoku）を1つのメッセージにまとめる。
-        /// 1行に「出荷No 901-02: 警告」。警告のある伝票がなければ null
+        /// 1行に「2026-12-01 伝票No 001-01-02: 警告」（出荷日と伝票番号）。警告のある伝票がなければ null
         /// </summary>
         internal static string? GetKeikokuMessage(IEnumerable<TanniryoKekka> kekkaList)
         {
             var gyo = kekkaList
-                .SelectMany(k => k.Keikoku.Select(msg => "出荷No " + k.Header.ShukkaNo + ": " + msg))
+                .SelectMany(k => k.Keikoku.Select(msg => k.Header.ShukkaBi + " 伝票No " + k.Header.DenpyoNo + ": " + msg))
                 .ToList();
             if (gyo.Count == 0)
             {

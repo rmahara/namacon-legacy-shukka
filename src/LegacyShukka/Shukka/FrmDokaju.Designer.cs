@@ -153,11 +153,11 @@ namespace LegacyShukka.Shukka
             //
             // colBatchShukkaNo
             //
-            colBatchShukkaNo.DataPropertyName = "SHUKKA_NO";
-            colBatchShukkaNo.HeaderText = "出荷No";
+            colBatchShukkaNo.DataPropertyName = "DENPYO_NO";
+            colBatchShukkaNo.HeaderText = "伝票No";
             colBatchShukkaNo.Name = "colBatchShukkaNo";
             colBatchShukkaNo.ReadOnly = true;
-            colBatchShukkaNo.Width = 60;
+            colBatchShukkaNo.Width = 80;
             //
             // colBatchShaBan
             //
@@ -203,7 +203,7 @@ namespace LegacyShukka.Shukka
             lblShukkaNo.Name = "lblShukkaNo";
             lblShukkaNo.Size = new Size(65, 12);
             lblShukkaNo.TabIndex = 4;
-            lblShukkaNo.Text = "出荷No（*）";
+            lblShukkaNo.Text = "伝票No（*）";
             //
             // cboShukkaNo
             //

@@ -18,8 +18,8 @@ public sealed class SampleRetsuTests : GamenTestBase
     [Fact]
     public void 細骨材がS1とS3の伝票はS3を細骨材2に詰め細骨材3は空欄()
     {
-        // 902-02 は配合 A05301（細骨材 S1・S3 比率 60・40、粗骨材 G1 だけ）
-        var kekka = TanniryoCalc.Sakusei("902-02");
+        // 12/02 の 002-01-02 は配合 A05301（細骨材 S1・S3 比率 60・40、粗骨材 G1 だけ）
+        var kekka = TanniryoCalc.Sakusei(Dk("2026-12-02", "002-01-02"));
 
         Assert.Equal(BIN_SAI1, kekka.Retsu[RETSU_SAI1].BinNo);
         Assert.Equal(BIN_SAI3, kekka.Retsu[RETSU_SAI2].BinNo);
@@ -29,16 +29,13 @@ public sealed class SampleRetsuTests : GamenTestBase
         // 見出しは列の名前のまま
         Assert.Equal("細骨材②", kekka.Retsu[RETSU_SAI2].Midashi);
         Assert.Equal("細骨材③", kekka.Retsu[RETSU_SAI3].Midashi);
-        // 混合比率と配合計画値は詰めた位置に出る
-        Assert.Equal(60m, kekka.KongoHiritsu[RETSU_SAI1]);
-        Assert.Equal(40m, kekka.KongoHiritsu[RETSU_SAI2]);
-        Assert.Null(kekka.KongoHiritsu[RETSU_SAI3]);
-        Assert.Null(kekka.KongoHiritsu[RETSU_SO1]);
+        // 配合計画値と出荷指示配合値は詰めた位置に出る
+        Assert.Equal(504m, kekka.ShukkaShijiChi[RETSU_SAI1]);
+        Assert.Null(kekka.ShukkaShijiChi[RETSU_SAI3]);
         Assert.Equal(504m, kekka.HaigoKeikakuChi[RETSU_SAI1]);
         Assert.Equal(336m, kekka.HaigoKeikakuChi[RETSU_SAI2]);
         Assert.Equal(940m, kekka.HaigoKeikakuChi[RETSU_SO1]);
         // 空いた列は値も空欄。計の列は詰めた列の合計
-        Assert.Null(kekka.SetteiKei[RETSU_SAI3]);
         Assert.Null(kekka.TanniA[RETSU_SAI3]);
         Assert.Equal(kekka.TanniA[RETSU_SAI1] + kekka.TanniA[RETSU_SAI2], kekka.TanniA[SAI_KEI]);
         Assert.Equal(kekka.TanniB[RETSU_SO1], kekka.TanniB[SO_KEI]);
@@ -51,8 +48,8 @@ public sealed class SampleRetsuTests : GamenTestBase
     [Fact]
     public void 粗骨材がG2だけの伝票はG2を粗骨材1に詰める()
     {
-        // 903-02 は配合 B02418（細骨材 S1・S2 比率 55・45、粗骨材 G2 だけ、混和材 F1）
-        var kekka = TanniryoCalc.Sakusei("903-02");
+        // 12/02 の 003-01-02 は配合 B02418（細骨材 S1・S2 比率 55・45、粗骨材 G2 だけ、混和材 F1）
+        var kekka = TanniryoCalc.Sakusei(Dk("2026-12-02", "003-01-02"));
 
         Assert.Equal(BIN_SO2, kekka.Retsu[RETSU_SO1].BinNo);
         Assert.Null(kekka.Retsu[RETSU_SO2].BinNo);
@@ -61,9 +58,8 @@ public sealed class SampleRetsuTests : GamenTestBase
         Assert.Equal("粗骨材①", kekka.Retsu[RETSU_SO1].Midashi);
         Assert.Equal(960m, kekka.HaigoKeikakuChi[RETSU_SO1]);
         Assert.Null(kekka.HaigoKeikakuChi[RETSU_SO2]);
-        Assert.Null(kekka.KongoHiritsu[RETSU_SO1]);
-        Assert.Equal(55m, kekka.KongoHiritsu[RETSU_SAI1]);
-        Assert.Equal(45m, kekka.KongoHiritsu[RETSU_SAI2]);
+        Assert.Equal(new[] { "セメント", "混和材①", "水", "細骨材①", "細骨材②", "粗骨材①", "混和剤①" }, kekka.HyojiRetsu.Select(r => r.Midashi));
+        Assert.Equal(new[] { "C1", "F1", "W1", "S1", "S2", "G2", "AE1" }, kekka.HyojiRetsu.Select(r => r.BinKigo));
         Assert.Equal(kekka.TanniA[RETSU_SO1], kekka.TanniA[SO_KEI]);
         Assert.Empty(kekka.Keikoku);
     }
@@ -71,8 +67,8 @@ public sealed class SampleRetsuTests : GamenTestBase
     [Fact]
     public void 納入書の配合表も同じ詰め方で出す()
     {
-        var s1s3 = NonyushoData.Sakusei("902-02").HaigoRetsu.Select(r => r.Atai).ToArray();
-        var g2 = NonyushoData.Sakusei("903-02").HaigoRetsu.Select(r => r.Atai).ToArray();
+        var s1s3 = NonyushoData.Sakusei(Dk("2026-12-02", "002-01-02")).HaigoRetsu.Select(r => r.Atai).ToArray();
+        var g2 = NonyushoData.Sakusei(Dk("2026-12-02", "003-01-02")).HaigoRetsu.Select(r => r.Atai).ToArray();
 
         // 列: セメント、混和材①②、水、細骨材①②③、粗骨材①②③、混和剤①②③
         Assert.Equal(new[] { "360", "", "", "171.5", "504", "336", "", "940", "", "", "3.24", "2.16", "" }, s1s3);

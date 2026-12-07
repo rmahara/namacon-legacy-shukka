@@ -3,36 +3,51 @@ using LegacyShukka.Report;
 namespace LegacyShukka.Tests;
 
 /// <summary>
-/// 帳票のレイアウト計算（Graphics を使わない）を確かめる
+/// 計量印字記録（A4 縦）のレイアウト計算（Graphics を使わない）を確かめる
 /// </summary>
 public class TanniryoLayoutTests
 {
-    private static (TanniryoKekka Kekka, IReadOnlyList<TanniryoInjiGyo> Gyo, TanniryoLayout Layout) Make90102(bool isKijunInji = true)
+    private static (TanniryoKekka Kekka, IReadOnlyList<TanniryoInjiGyo> Gyo, TanniryoLayout Layout) Make(
+        TanniryoNyuryoku nyuryoku, bool isKijunInji = true)
     {
-        var kekka = TanniryoCalc.Keisan(TestData.Shukka90102());
+        var kekka = TanniryoCalc.Keisan(nyuryoku);
         var gyo = TanniryoPrint.GetInjiGyo(kekka, isKijunInji);
-        return (kekka, gyo, TanniryoLayout.KeisanA4(gyo, kekka.Retsu));
+        return (kekka, gyo, TanniryoLayout.KeisanA4(gyo, kekka.HyojiRetsu, TanniryoCalc.KEISAN_SHIKI.Count));
     }
 
-    /// <summary>バッチ数を指定して 901-02 と同じ配合の入力を作る</summary>
-    private static TanniryoNyuryoku MakeBatch(int batchSu)
+    /// <summary>バッチ数を指定して 12/01 の伝票No 001-01-01 と同じ配合の入力を作る</summary>
+    internal static TanniryoNyuryoku MakeBatch(int batchSu)
     {
-        var moto = TestData.Shukka90102();
+        var moto = TestData.Shukka1201_001_01_01();
         var dokaju = Enumerable.Range(1, batchSu)
             .SelectMany(b => moto.Dokaju.Where(d => d.BatchNo == 1).Select(d => d with { BatchNo = b }))
             .ToList();
         return moto with { Dokaju = dokaju };
     }
 
-    [Fact]
-    public void 十五列がA4横の紙面に収まる()
+    /// <summary>13ビン全部を使う入力（列が一番多い）</summary>
+    private static TanniryoNyuryoku MakeZenbin()
     {
-        var (_, _, layout) = Make90102();
+        var bins = TestData.HyojunBins();
+        var haigo = bins.Select(b => new HaigoTanniJoho(b.BinNo, b.KeiryoKeta == 2 ? 3.25m : 1234m)).ToList();
+        var dokaju = bins.SelectMany(b => new[] { 1, 2 }.Select(n =>
+            new DokajuJoho(n, b.BinNo, 2.25m, b.KeiryoKeta == 2 ? 7.42m : 2817m, b.KeiryoKeta == 2 ? 7.40m : 2815m, 5.5m))).ToList();
+        return new TanniryoNyuryoku(TestData.Header(4.5m, 1.015m), bins, haigo, dokaju, TestData.HyojunKijun(), 0);
+    }
 
-        Assert.Equal(TanniryoCalc.RETSU_SU, layout.RetsuX.Count);
-        Assert.True(layout.RetsuX[0] >= layout.Naka.Left + TanniryoLayout.MIDASHI_RETSU_HABA - 0.01f);
-        Assert.True(layout.RetsuX[^1] + layout.RetsuHaba <= layout.Naka.Right + 0.01f);
-        Assert.True(layout.Naka.Right <= TanniryoLayout.A4_YOKO_HABA);
+    [Fact]
+    public void A4縦で使う材料の列だけが紙面に収まる()
+    {
+        var (kekka, _, layout) = Make(TestData.Shukka1201_001_01_01());
+
+        Assert.Equal(TanniryoLayout.A4_TATE_HABA, layout.Kami.Width);
+        Assert.Equal(TanniryoLayout.A4_TATE_TAKASA, layout.Kami.Height);
+        Assert.Equal(kekka.HyojiRetsu.Count, layout.RetsuX.Count);
+        Assert.Equal(9, layout.RetsuX.Count);
+        float hidari = TanniryoLayout.ZAIRYO_HABA + TanniryoLayout.TANNI_HABA + TanniryoLayout.BATCH_HABA;
+        Assert.Equal(layout.Naka.Left + hidari, layout.RetsuX[0], 3);
+        Assert.Equal(layout.RetsuX[^1] + layout.RetsuHaba, layout.HyoRight, 3);
+        Assert.True(layout.HyoRight <= layout.Naka.Right + 0.01f);
         for (int i = 1; i < layout.RetsuX.Count; i++)
         {
             Assert.Equal(layout.RetsuHaba, layout.RetsuX[i] - layout.RetsuX[i - 1], 3);
@@ -40,255 +55,206 @@ public class TanniryoLayoutTests
     }
 
     [Fact]
-    public void 値と列見出しが列の幅からはみ出さない()
+    public void 列が少ないときは列の幅を広げすぎない()
     {
-        var (kekka, gyo, layout) = Make90102();
+        var moto = TestData.Shukka1201_001_01_01();
+        int[] tsukau = { TestData.BIN_CEMENT, TestData.BIN_MIZU, TestData.BIN_SAI1 };
+        var (_, _, layout) = Make(moto with
+        {
+            HaigoTanni = moto.HaigoTanni.Where(h => tsukau.Contains(h.BinNo)).ToList(),
+            Dokaju = moto.Dokaju.Where(d => tsukau.Contains(d.BinNo)).ToList(),
+        });
+
+        Assert.Equal(3, layout.RetsuX.Count);
+        Assert.Equal(TanniryoLayout.RETSU_HABA_MAX, layout.RetsuHaba, 3);
+        Assert.True(layout.HyoRight < layout.Naka.Right);
+    }
+
+    [Fact]
+    public void 値と列見出しとビン記号が列の幅からはみ出さない()
+    {
+        var (kekka, gyo, layout) = Make(TestData.Shukka1201_001_01_01());
         float haba = layout.RetsuHaba - TanniryoLayout.SERU_YOHAKU * 2;
 
-        var mojiretsu = gyo.SelectMany(g => g.Atai).Concat(kekka.Retsu.Select(r => r.Midashi)).Append("不合格");
-
-        Assert.All(mojiretsu, s => Assert.True(TanniryoLayout.SuiteiHaba(s, layout.HonbunFontSize) <= haba, s));
+        var atai = gyo.SelectMany(g => g.Atai).Append("不合格");
+        Assert.All(atai, s => Assert.True(TanniryoLayout.SuiteiHaba(s, layout.HonbunFontSize) <= haba, s));
+        var midashi = kekka.HyojiRetsu.SelectMany(r => new[] { r.Midashi, r.BinKigo });
+        Assert.All(midashi, s => Assert.True(TanniryoLayout.SuiteiHaba(s, layout.RetsuMidashiFontSize) <= haba, s));
         Assert.Equal(TanniryoLayout.HONBUN_FONT_SIZE, layout.HonbunFontSize);
     }
 
     [Fact]
-    public void 小見出しと大見出しが見出しの幅からはみ出さない()
+    public void 見出しと単位とバッチが見出しの欄からはみ出さない()
     {
-        var (_, gyo, layout) = Make90102();
+        var (_, gyo, layout) = Make(TestData.Shukka1201_001_01_01());
         float size = layout.HonbunFontSize;
         var ichi = layout.Gyo[0];
-        float shoHaba = layout.GetShomidashi(ichi).Width;
-        float daiHaba = layout.GetDaimidashi(ichi, true).Width;
 
-        Assert.All(gyo, g => Assert.True(TanniryoLayout.SuiteiHaba(g.Shomidashi, size) <= shoHaba, g.Shomidashi));
-        foreach (var g in gyo.Where(g => g.Shomidashi.Length > 0))
-        {
-            var bunkatsu = TanniryoLayout.WakeMidashi(g.Daimidashi, daiHaba, s => TanniryoLayout.SuiteiHaba(s, size));
-            Assert.All(bunkatsu, s => Assert.True(TanniryoLayout.SuiteiHaba(s, size) <= daiHaba, s));
-        }
+        Assert.All(gyo, g => Assert.True(
+            TanniryoLayout.SuiteiHaba(g.Daimidashi + " " + g.Shomidashi, size) <= layout.GetZairyoSeru(ichi).Width, g.Daimidashi));
+        Assert.All(gyo, g => Assert.True(TanniryoLayout.SuiteiHaba(g.Tanni, size) <= layout.GetTanniSeru(ichi).Width, g.Tanni));
+        Assert.True(TanniryoLayout.SuiteiHaba("10", size) <= layout.GetBatchSeru(ichi).Width);
     }
 
     [Fact]
-    public void 行は上から順に重ならず表の下端は紙面の下端より上()
+    public void 標準の伝票は1ページに標準の行の高さで収まる()
     {
-        // フッターは利用者の要望で廃止した。表の下の限りは紙面（余白を除く）の下端
-        var (_, gyo, layout) = Make90102();
+        var (_, gyo, layout) = Make(TestData.Shukka1201_001_01_01());
 
+        Assert.Equal(1, layout.PageSu);
         Assert.Equal(gyo.Count, layout.Gyo.Count);
-        Assert.True(layout.Gyo[0].Top >= layout.MidashiRect.Bottom);
-        for (int i = 1; i < layout.Gyo.Count; i++)
-        {
-            Assert.True(layout.Gyo[i].Top >= layout.Gyo[i - 1].Bottom - 0.01f);
-        }
-        Assert.True(layout.HyoBottom <= layout.Naka.Bottom + 0.01f);
+        Assert.All(layout.Gyo, i => Assert.Equal(0, i.PageNo));
+        Assert.All(layout.Gyo, i => Assert.Equal(TanniryoLayout.GYO_TAKASA, i.Takasa, 3));
+        Assert.Equal(layout.MidashiRect.Bottom + gyo.Count * TanniryoLayout.GYO_TAKASA, layout.HyoBottom[0], 3);
+        Assert.True(layout.HyoBottom[0] <= layout.Naka.Bottom + 0.01f);
         Assert.True(layout.HeaderRect.Bottom <= layout.MidashiRect.Top);
     }
 
     [Fact]
-    public void フッターがなくなっても標準のサンプルデータの行の位置は変わらない()
+    public void 計算式の説明は表の下に入れば同じページに2列で置く()
     {
-        var (_, gyo, layout) = Make90102();
+        var (_, _, layout) = Make(TestData.Shukka1201_001_01_01());
+        int gyoSu = (TanniryoCalc.KEISAN_SHIKI.Count + 1) / 2;
 
-        // 行の高さを広げない（標準の高さのまま、見出しの下から並ぶ）
-        Assert.All(layout.Gyo, i => Assert.Equal(TanniryoLayout.GYO_TAKASA, i.Takasa, 3));
-        float hitsuyo = gyo.Count * TanniryoLayout.GYO_TAKASA + layout.BlockSu * TanniryoLayout.BLOCK_YOHAKU * 2;
-        Assert.Equal(layout.MidashiRect.Bottom + hitsuyo, layout.HyoBottom, 3);
+        Assert.Equal(0, layout.ShikiPageNo);
+        Assert.True(layout.ShikiRect.Top >= layout.HyoBottom[0] + 0.01f);
+        Assert.True(layout.ShikiRect.Bottom <= layout.Naka.Bottom + 0.01f);
+        Assert.Equal(TanniryoLayout.SHIKI_MIDASHI_TAKASA + gyoSu * TanniryoLayout.SHIKI_GYO_TAKASA, layout.ShikiRect.Height, 3);
+        // どの説明も、2列に分けた1列の幅に入る
+        float haba = layout.ShikiRect.Width / 2f - TanniryoLayout.SERU_YOHAKU * 2;
+        Assert.All(TanniryoCalc.KEISAN_SHIKI, s => Assert.True(TanniryoLayout.SuiteiHaba(s, TanniryoLayout.SHIKI_FONT_SIZE) <= haba, s));
     }
 
     [Fact]
-    public void ブロックの区切りの点線はブロックの数より1本少ない()
+    public void 計算式の説明が表の下に入らないときは次のページに置く()
     {
-        var (_, _, layout) = Make90102();
+        var (_, _, layout) = Make(MakeBatch(4));
 
-        // 混合比率、配合計画値、表面水率、平均値、設定値、設定計、A、計量値、計量値計、B、許容差、戻し量、戻し後、逆算後
-        Assert.Equal(14, layout.BlockSu);
-        Assert.Equal(layout.BlockSu - 1, layout.TensenY.Count);
-        Assert.All(layout.TensenY, y => Assert.InRange(y, layout.MidashiRect.Bottom, layout.HyoBottom));
+        Assert.Equal(1, layout.HyoPageSu);
+        Assert.Equal(2, layout.PageSu);
+        Assert.Equal(1, layout.ShikiPageNo);
+        Assert.Equal(layout.MidashiRect.Top, layout.ShikiRect.Top, 3);
     }
 
     [Fact]
-    public void 許容差の3行とバッチごとの行は同じブロック()
+    public void 計算式の行数を渡さなければ説明は置かない()
     {
-        var (_, gyo, layout) = Make90102();
+        var kekka = TanniryoCalc.Keisan(TestData.Shukka1201_001_01_01());
+        var layout = TanniryoLayout.KeisanA4(TanniryoPrint.GetInjiGyo(kekka, true), kekka.HyojiRetsu);
 
-        int BlockOf(TanniryoGyoShubetsu s) => layout.Gyo[gyo.ToList().FindIndex(g => g.Shubetsu == s)].BlockNo;
-        Assert.Equal(BlockOf(TanniryoGyoShubetsu.Sa), BlockOf(TanniryoGyoShubetsu.HanteiKijun));
-        Assert.Equal(BlockOf(TanniryoGyoShubetsu.Sa), BlockOf(TanniryoGyoShubetsu.Hantei));
-        var settei = layout.Gyo.Where(i => gyo[i.GyoNo].Shubetsu == TanniryoGyoShubetsu.SetteiChi).ToList();
-        Assert.Equal(2, settei.Count);
-        Assert.Equal(settei[0].BlockNo, settei[1].BlockNo);
-        Assert.Equal(new[] { 0, 1 }, settei.Select(i => i.BlockNaiNo));
-        Assert.NotEqual(BlockOf(TanniryoGyoShubetsu.HyomensuiRitsu), BlockOf(TanniryoGyoShubetsu.HyomensuiRitsuHeikin));
+        Assert.Equal(-1, layout.ShikiPageNo);
+        Assert.Equal(1, layout.PageSu);
     }
 
     [Fact]
-    public void 基準を印字しないと行が1行減る()
+    public void 行は上から順に重ならない()
     {
-        var (_, ari, layoutAri) = Make90102(true);
-        var (_, nashi, layoutNashi) = Make90102(false);
+        var (_, _, layout) = Make(TestData.Shukka1201_001_01_01());
 
-        Assert.Equal(ari.Count - 1, nashi.Count);
-        Assert.Equal(layoutAri.BlockSu, layoutNashi.BlockSu);
-        Assert.True(layoutNashi.HyoBottom < layoutAri.HyoBottom);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(3)]
-    [InlineData(10)]
-    public void バッチが多くても1ページに収まる(int batchSu)
-    {
-        var kekka = TanniryoCalc.Keisan(MakeBatch(batchSu));
-        var gyo = TanniryoPrint.GetInjiGyo(kekka, true);
-
-        var layout = TanniryoLayout.KeisanA4(gyo, kekka.Retsu);
-
-        Assert.True(layout.HyoBottom <= layout.Naka.Bottom + 0.01f);
-        Assert.True(layout.HonbunFontSize >= TanniryoLayout.HONBUN_FONT_SIZE_MIN);
-        // 行の高さが文字の高さ（ポイント → 1/100 インチ）より小さくならない
-        Assert.All(layout.Gyo, i => Assert.True(i.Takasa >= layout.HonbunFontSize / 72f * 100f));
-    }
-
-    [Fact]
-    public void バッチが10あると文字を小さくする()
-    {
-        var kekka = TanniryoCalc.Keisan(MakeBatch(10));
-
-        var layout = TanniryoLayout.KeisanA4(TanniryoPrint.GetInjiGyo(kekka, true), kekka.Retsu);
-
-        Assert.True(layout.HonbunFontSize < TanniryoLayout.HONBUN_FONT_SIZE);
-    }
-
-    [Fact]
-    public void 長い値があると文字を小さくして列に入れる()
-    {
-        var kekka = TanniryoCalc.Keisan(TestData.Shukka90102());
-        var gyo = TanniryoPrint.GetInjiGyo(kekka, true).ToList();
-        var nagai = Enumerable.Repeat<string?>("12345678.1234", TanniryoCalc.RETSU_SU).ToList();
-        gyo[0] = gyo[0] with { Atai = nagai };
-
-        var layout = TanniryoLayout.KeisanA4(gyo, kekka.Retsu);
-
-        float haba = layout.RetsuHaba - TanniryoLayout.SERU_YOHAKU * 2;
-        Assert.True(layout.HonbunFontSize < TanniryoLayout.HONBUN_FONT_SIZE);
-        Assert.True(TanniryoLayout.SuiteiHaba("12345678.1234", layout.HonbunFontSize) <= haba + 0.01f);
-    }
-
-    /// <summary>材料名の上限（全角 20 文字）</summary>
-    private const string ZAIRYO_MEI_20 = "高性能ＡＥ減水剤標準形Ｉ種遅延形第一工場";
-
-    /// <summary>901-02 の列見出しを入れ替えた列情報</summary>
-    private static List<TanniryoRetsuJoho> RetsuMidashiKae(TanniryoKekka kekka, string midashi, params int[] retsu)
-    {
-        return kekka.Retsu.Select(r => retsu.Contains(r.Index) ? r with { Midashi = midashi } : r).ToList();
-    }
-
-    [Fact]
-    public void 長い列見出しがあっても表の文字は縮めない()
-    {
-        var (kekka, gyo, _) = Make90102();
-        var retsu = RetsuMidashiKae(kekka, ZAIRYO_MEI_20, 0, 12);
-
-        var layout = TanniryoLayout.KeisanA4(gyo, retsu);
-
-        Assert.Equal(20, ZAIRYO_MEI_20.Length);
-        Assert.Equal(TanniryoLayout.HONBUN_FONT_SIZE, layout.HonbunFontSize);
-    }
-
-    [Theory]
-    [InlineData("高性能AE減水剤①")]
-    [InlineData("セメント混和材")]
-    [InlineData(ZAIRYO_MEI_20)]
-    public void 長い列見出しは2行以内に分けて列の幅と見出しの高さに入れる(string midashi)
-    {
-        var (kekka, gyo, _) = Make90102();
-        var layout = TanniryoLayout.KeisanA4(gyo, RetsuMidashiKae(kekka, midashi, 0));
-        float haba = layout.RetsuHaba - TanniryoLayout.SERU_YOHAKU * 2;
-
-        TanniryoRetsuMidashi m = layout.RetsuMidashi[0];
-
-        Assert.InRange(m.Gyo.Count, 1, 2);
-        Assert.Equal(midashi, string.Concat(m.Gyo));
-        Assert.All(m.Gyo, s => Assert.True(TanniryoLayout.SuiteiHaba(s, m.FontSize) <= haba + 0.01f, s));
-        Assert.True(m.FontSize / 72f * 100f * TanniryoLayout.GYO_TAKASA_BAIRITSU * m.Gyo.Count <= layout.MidashiRect.Height + 0.01f);
-        Assert.True(m.FontSize <= TanniryoLayout.HONBUN_FONT_SIZE);
-        // 見出しの各行のセルは列の中に収まる
-        for (int i = 0; i < m.Gyo.Count; i++)
+        Assert.True(layout.Gyo[0].Top >= layout.MidashiRect.Bottom - 0.01f);
+        for (int i = 1; i < layout.Gyo.Count; i++)
         {
-            var seru = layout.GetMidashiSeru(0, i, m.Gyo.Count);
-            Assert.True(seru.Left >= layout.RetsuX[0] && seru.Right <= layout.RetsuX[1]);
-            Assert.True(seru.Top >= layout.MidashiRect.Top - 0.01f && seru.Bottom <= layout.MidashiRect.Bottom + 0.01f);
+            Assert.True(layout.Gyo[i].Top >= layout.Gyo[i - 1].Bottom - 0.01f);
         }
     }
 
     [Fact]
-    public void 標準の列見出しは1行で標準の大きさのまま()
+    public void 同じ種類の行と許容差の3行は同じブロック()
     {
-        var (kekka, _, layout) = Make90102();
+        var (_, gyo, layout) = Make(TestData.Shukka1201_001_01_01());
 
-        Assert.All(layout.RetsuMidashi, m => Assert.Single(m.Gyo));
-        Assert.All(layout.RetsuMidashi, m => Assert.Equal(TanniryoLayout.HONBUN_FONT_SIZE, m.FontSize));
-        Assert.Equal(kekka.Retsu.Select(r => r.Midashi), layout.RetsuMidashi.Select(m => m.Gyo[0]));
-        Assert.Equal(layout.GetMidashiSeru(0, 0, 1),
-            new System.Drawing.RectangleF(layout.RetsuX[0] + TanniryoLayout.SERU_YOHAKU, layout.MidashiRect.Top,
-                layout.RetsuHaba - TanniryoLayout.SERU_YOHAKU * 2, layout.MidashiRect.Height));
+        for (int i = 1; i < gyo.Count; i++)
+        {
+            bool onaji = TanniryoLayout.BlockKey(gyo[i].Shubetsu) == TanniryoLayout.BlockKey(gyo[i - 1].Shubetsu);
+            Assert.Equal(onaji, layout.Gyo[i].BlockNo == layout.Gyo[i - 1].BlockNo);
+        }
+        int sa = gyo.ToList().FindIndex(g => g.Shubetsu == TanniryoGyoShubetsu.Sa);
+        Assert.Equal(layout.Gyo[sa].BlockNo, layout.Gyo[sa + 2].BlockNo);
     }
 
     [Fact]
-    public void 英字の続きの途中では見出しを分けない()
+    public void バッチが4つまでは縮めずに1ページに入る()
     {
-        var (kekka, gyo, _) = Make90102();
+        var (_, gyo, layout) = Make(MakeBatch(4));
 
-        // 幅だけで分けると「高性能A」「E減水剤」になる
-        var layout = TanniryoLayout.KeisanA4(gyo, RetsuMidashiKae(kekka, "高性能AE減水剤", 0));
-
-        Assert.Equal(2, layout.RetsuMidashi[0].Gyo.Count);
-        Assert.DoesNotContain(layout.RetsuMidashi[0].Gyo, s => s.EndsWith('A'));
+        Assert.Equal(9 + 15 * 4, gyo.Count);
+        Assert.Equal(1, layout.HyoPageSu);
+        Assert.Equal(TanniryoLayout.GYO_TAKASA, layout.Gyo[0].Takasa, 3);
+        Assert.Equal(TanniryoLayout.HONBUN_FONT_SIZE, layout.HonbunFontSize);
     }
 
     [Fact]
-    public void 長い大見出しは空白の位置で分ける()
+    public void バッチが5つまでは行を縮めて1ページに収める()
     {
-        float size = TanniryoLayout.HONBUN_FONT_SIZE;
+        var (_, gyo, layout) = Make(MakeBatch(5));
 
-        var bunkatsu = TanniryoLayout.WakeMidashi("許容差 (B-A)÷A×100", TanniryoLayout.DAIMIDASHI_HABA - TanniryoLayout.SERU_YOHAKU,
-            s => TanniryoLayout.SuiteiHaba(s, size));
-
-        Assert.Equal(new[] { "許容差", "(B-A)÷A×100" }, bunkatsu);
+        Assert.Equal(9 + 15 * 5, gyo.Count);
+        Assert.Equal(1, layout.HyoPageSu);
+        Assert.True(layout.Gyo[0].Takasa < TanniryoLayout.GYO_TAKASA);
+        Assert.True(layout.Gyo[0].Takasa >= TanniryoLayout.GYO_TAKASA * TanniryoLayout.TATE_BAIRITSU_MIN - 0.01f);
+        Assert.True(layout.HonbunFontSize < TanniryoLayout.HONBUN_FONT_SIZE);
+        Assert.True(layout.HyoBottom[0] <= layout.Naka.Bottom + 0.01f);
     }
 
     [Fact]
-    public void 入る大見出しと空白のない大見出しは分けない()
+    public void バッチが多いときは次のページに送りブロックの途中では分けない()
     {
-        Func<string, float> hakaru = s => TanniryoLayout.SuiteiHaba(s, 8f);
+        var (_, gyo, layout) = Make(MakeBatch(10));
 
-        Assert.Equal(new[] { "設定値" }, TanniryoLayout.WakeMidashi("設定値", 100f, hakaru));
-        Assert.Equal(new[] { "運搬車1台分平均単位量〔B〕" }, TanniryoLayout.WakeMidashi("運搬車1台分平均単位量〔B〕", 50f, hakaru));
-        Assert.Equal(new[] { "" }, TanniryoLayout.WakeMidashi("", 50f, hakaru));
+        Assert.True(layout.HyoPageSu >= 2);
+        Assert.Equal(gyo.Count, layout.Gyo.Count);
+        Assert.Equal(TanniryoLayout.HONBUN_FONT_SIZE * TanniryoLayout.TATE_BAIRITSU_MIN, layout.HonbunFontSize, 3);
+        foreach (var block in layout.Gyo.GroupBy(i => i.BlockNo))
+        {
+            Assert.Single(block.Select(i => i.PageNo).Distinct());
+        }
+        for (int p = 0; p < layout.HyoPageSu; p++)
+        {
+            var page = layout.Gyo.Where(i => i.PageNo == p).ToList();
+            Assert.NotEmpty(page);
+            Assert.Equal(layout.MidashiRect.Bottom, page[0].Top, 3);
+            Assert.True(page[^1].Bottom <= layout.Naka.Bottom + 0.01f);
+            Assert.Equal(page[^1].Bottom, layout.HyoBottom[p], 3);
+        }
+        // ページの順と行の順は同じ
+        for (int i = 1; i < layout.Gyo.Count; i++)
+        {
+            Assert.True(layout.Gyo[i].PageNo >= layout.Gyo[i - 1].PageNo);
+        }
     }
 
     [Fact]
-    public void 文字の幅の見積りは半角を全角の半分で数える()
+    public void 十三列でも紙面に収め文字を小さくして値を列に入れる()
     {
-        float zenkaku = TanniryoLayout.SuiteiHaba("水", 72f);
+        var (kekka, gyo, layout) = Make(MakeZenbin());
+        float haba = layout.RetsuHaba - TanniryoLayout.SERU_YOHAKU * 2;
 
-        Assert.Equal(100f, zenkaku, 3);
-        Assert.Equal(50f, TanniryoLayout.SuiteiHaba("1", 72f), 3);
-        Assert.Equal(100f, TanniryoLayout.SuiteiHaba("ｱｲ", 72f), 3);
-        Assert.Equal(0f, TanniryoLayout.SuiteiHaba(null, 72f));
+        Assert.Equal(13, kekka.HyojiRetsu.Count);
+        Assert.True(layout.HyoRight <= layout.Naka.Right + 0.01f);
+        Assert.True(layout.HonbunFontSize < TanniryoLayout.HONBUN_FONT_SIZE);
+        Assert.True(layout.HonbunFontSize >= TanniryoLayout.HONBUN_FONT_SIZE_MIN);
+        Assert.All(gyo.SelectMany(g => g.Atai), s => Assert.True(TanniryoLayout.SuiteiHaba(s, layout.HonbunFontSize) <= haba + 0.01f, s));
     }
 
     [Fact]
     public void ヘッダーの項目は紙面の中に並ぶ()
     {
-        var (_, _, layout) = Make90102();
+        var (_, _, layout) = Make(TestData.Shukka1201_001_01_01());
 
-        for (int k = 0; k < TanniryoLayout.HEADER_X_WARIAI.Length; k++)
+        for (int gyo = 0; gyo < TanniryoLayout.HEADER_GYO_SU; gyo++)
         {
-            var r = layout.GetHeaderKomoku(k, 1);
+            var r = layout.GetHeaderKomoku(0f, 1f, gyo);
             Assert.True(r.Left >= layout.Naka.Left - 0.01f && r.Right <= layout.Naka.Right + 0.01f);
-            Assert.True(r.Width > TanniryoLayout.HEADER_KOMOKU_HABA);
-            Assert.True(r.Bottom <= layout.HeaderRect.Bottom + 0.01f);
+            Assert.True(r.Top >= layout.HeaderRect.Top - 0.01f && r.Bottom <= layout.HeaderRect.Bottom + 0.01f);
         }
+    }
+
+    [Fact]
+    public void 文字の幅の見積りは半角を全角の半分で数える()
+    {
+        float zenkaku = TanniryoLayout.SuiteiHaba("あ", 8f);
+        Assert.Equal(zenkaku / 2f, TanniryoLayout.SuiteiHaba("A", 8f), 3);
+        Assert.Equal(zenkaku * 2f, TanniryoLayout.SuiteiHaba("AAああ", 8f) - zenkaku, 3);
+        Assert.Equal(0f, TanniryoLayout.SuiteiHaba(null, 8f));
     }
 }

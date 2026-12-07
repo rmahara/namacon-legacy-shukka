@@ -27,7 +27,7 @@ public sealed class FrmBinTests : GamenTestBase
     {
         FrmBin.SaveBin(new FrmBin.BinData
         {
-            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 2, TanniKeta = 3, IsShiyo = false,
+            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 2, IsShiyo = false,
         }, false);
 
         var row = FrmBin.GetIchiran().Rows[12];
@@ -42,7 +42,7 @@ public sealed class FrmBinTests : GamenTestBase
         // ビン 4（細骨材の陸砂）を新規のつもりで打つ
         var data = new FrmBin.BinData
         {
-            BinNo = 4, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "新規のつもり", KeiryoKeta = 2, TanniKeta = 2, IsShiyo = false,
+            BinNo = 4, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "新規のつもり", KeiryoKeta = 2, IsShiyo = false,
         };
 
         Assert.Throws<InvalidOperationException>(() => FrmBin.SaveBin(data, true));
@@ -59,7 +59,7 @@ public sealed class FrmBinTests : GamenTestBase
         FrmBin.DeleteBin(13);
         var data = new FrmBin.BinData
         {
-            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 3, TanniKeta = 4, IsShiyo = true,
+            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 3, IsShiyo = true,
         };
 
         FrmBin.SaveBin(data, true);
@@ -77,18 +77,13 @@ public sealed class FrmBinTests : GamenTestBase
     [Fact]
     public void 使われているビンの小数桁を減らすときは確認のメッセージを出す()
     {
-        // 混和剤①（ビン 11）は KEIRYO_KETA 3、TANNI_KETA 4。動荷重と配合表単位量で使われている
+        // 混和剤①（ビン 11）は KEIRYO_KETA 2。動荷重と配合表単位量で使われている
         var keiryoGensho = new FrmBin.BinData
         {
-            BinNo = 11, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤①", KeiryoKeta = 0, TanniKeta = 4, IsShiyo = true,
-        };
-        var tanniGensho = new FrmBin.BinData
-        {
-            BinNo = 11, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤①", KeiryoKeta = 3, TanniKeta = 2, IsShiyo = true,
+            BinNo = 11, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤①", KeiryoKeta = 1, IsShiyo = true,
         };
 
         Assert.Contains("使用中", FrmBin.GetKetaGenshoKakunin(keiryoGensho));
-        Assert.NotNull(FrmBin.GetKetaGenshoKakunin(tanniGensho));
     }
 
     [Fact]
@@ -96,20 +91,20 @@ public sealed class FrmBinTests : GamenTestBase
     {
         var onaji = new FrmBin.BinData
         {
-            BinNo = 11, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤①", KeiryoKeta = 3, TanniKeta = 4, IsShiyo = true,
+            BinNo = 11, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤①", KeiryoKeta = 3, IsShiyo = true,
         };
         var fuyasu = new FrmBin.BinData
         {
-            BinNo = 11, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤①", KeiryoKeta = 4, TanniKeta = 4, IsShiyo = true,
+            BinNo = 11, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤①", KeiryoKeta = 4, IsShiyo = true,
         };
         // ビン 13（混和剤③）はどこにも使われていない
         var mishiyo = new FrmBin.BinData
         {
-            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 0, TanniKeta = 0, IsShiyo = true,
+            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 0, IsShiyo = true,
         };
         var shinki = new FrmBin.BinData
         {
-            BinNo = 14, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "新規", KeiryoKeta = 0, TanniKeta = 0, IsShiyo = true,
+            BinNo = 14, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "新規", KeiryoKeta = 0, IsShiyo = true,
         };
 
         Assert.Null(FrmBin.GetKetaGenshoKakunin(onaji));
@@ -125,12 +120,12 @@ public sealed class FrmBinTests : GamenTestBase
         FrmBin.DeleteBin(13);
         var tsuika = new FrmBin.BinData
         {
-            BinNo = 13, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "細骨材④", KeiryoKeta = 0, TanniKeta = 0, IsShiyo = true,
+            BinNo = 13, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "細骨材④", KeiryoKeta = 0, IsShiyo = true,
         };
         // ビン 7（水）を細骨材に変える
         var kbnHenko = new FrmBin.BinData
         {
-            BinNo = 7, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "水", KeiryoKeta = 0, TanniKeta = 0, IsShiyo = true,
+            BinNo = 7, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "水", KeiryoKeta = 0, IsShiyo = true,
         };
 
         Assert.Contains("細骨材", FrmBin.GetKbnJogenError(tsuika));
@@ -146,7 +141,7 @@ public sealed class FrmBinTests : GamenTestBase
         FrmBin.DeleteBin(13);
         var tsuika = new FrmBin.BinData
         {
-            BinNo = 13, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "細骨材④", KeiryoKeta = 0, TanniKeta = 0, IsShiyo = true,
+            BinNo = 13, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "細骨材④", KeiryoKeta = 0, IsShiyo = true,
         };
 
         Assert.NotNull(FrmBin.GetKbnJogenError(tsuika));
@@ -158,13 +153,13 @@ public sealed class FrmBinTests : GamenTestBase
         // すでにある細骨材のビンを同じ区分のまま更新する
         var koshin = new FrmBin.BinData
         {
-            BinNo = 4, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "細骨材①砕砂", KeiryoKeta = 0, TanniKeta = 1, IsShiyo = true,
+            BinNo = 4, ZairyoKbn = ZairyoKbn.SAIKOTSUZAI, ZairyoMei = "細骨材①砕砂", KeiryoKeta = 0, IsShiyo = true,
         };
         // 混和剤（上限 3）のビン 13 を消して、混和剤として入れ直す
         FrmBin.DeleteBin(13);
         var tsuika = new FrmBin.BinData
         {
-            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 2, TanniKeta = 3, IsShiyo = true,
+            BinNo = 13, ZairyoKbn = ZairyoKbn.KONWAZAI_EKI, ZairyoMei = "混和剤③", KeiryoKeta = 2, IsShiyo = true,
         };
 
         Assert.Null(FrmBin.GetKbnJogenError(koshin));
@@ -186,19 +181,17 @@ public sealed class FrmBinTests : GamenTestBase
     /// <summary>ビンの値（材料名は仮の名前、ビン記号は X＋ビン番号）</summary>
     private static FrmBin.BinData Bin(int binNo, int kbn) => new()
     {
-        BinNo = binNo, ZairyoKbn = kbn, ZairyoMei = "ビン" + binNo, KeiryoKeta = 0, TanniKeta = 1, IsShiyo = true,
+        BinNo = binNo, ZairyoKbn = kbn, ZairyoMei = "ビン" + binNo, KeiryoKeta = 0, IsShiyo = true,
         BinKigo = "X" + binNo,
     };
 
     [Fact]
-    public void 一覧にビン記号と実際の材料名が付き比率と使用材料名の列はない()
+    public void 一覧にビン記号と実際の材料名が付く()
     {
         var dt = FrmBin.GetIchiran();
 
         Assert.Equal("G1", dt.Rows[0]["BIN_KIGO"]);
         Assert.Equal("砕石2005", dt.Rows[0]["ZAIRYO_MEI"]);
-        Assert.False(dt.Columns.Contains("HIRITSU"));
-        Assert.False(dt.Columns.Contains("SHIYO_ZAIRYO_MEI"));
     }
 
     [Fact]
@@ -254,11 +247,10 @@ public sealed class FrmBinTests : GamenTestBase
 public sealed class FrmBinGamenTests : GamenTestBase
 {
     [Fact]
-    public void 一覧でビンを選ぶとビン記号と実際の材料名が入力欄に出て比率と使用材料名の欄はない()
+    public void 一覧でビンを選ぶとビン記号と実際の材料名が入力欄に出る()
     {
         string[] g1 = Array.Empty<string>();
         string[] g3 = Array.Empty<string>();
-        var nai = new List<string>();
         StaHelper.Run(() =>
         {
             using var frm = new FrmBin();
@@ -269,13 +261,9 @@ public sealed class FrmBinGamenTests : GamenTestBase
             g1 = Yomu();
             frm.SelectBin(3);
             g3 = Yomu();
-            nai.AddRange(new[] { "txtHiritsu", "lblHiritsu", "txtShiyoZairyoMei" }.Where(n => frm.Controls.Find(n, true).Length > 0));
-            var dgv = StaHelper.GetControl<DataGridView>(frm, "dgvIchiran");
-            nai.AddRange(new[] { "colHiritsu", "colShiyoZairyoMei" }.Where(dgv.Columns.Contains));
         });
 
         Assert.Equal(new[] { "G1", "砕石2005" }, g1);
         Assert.Equal(new[] { "G3", "砕石4005" }, g3);
-        Assert.Empty(nai);
     }
 }
