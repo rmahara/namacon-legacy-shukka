@@ -1,0 +1,520 @@
+namespace LegacyShukka.Shukka
+{
+    partial class FrmJisseki
+    {
+        /// <summary>
+        /// 必要なデザイナー変数です。
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        /// 使用中のリソースをすべてクリーンアップします。
+        /// </summary>
+        /// <param name="disposing">マネージド リソースを破棄する場合は true を指定し、その他の場合は false を指定します。</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows フォーム デザイナーで生成されたコード
+
+        /// <summary>
+        /// デザイナー サポートに必要なメソッドです。このメソッドの内容を
+        /// コード エディターで変更しないでください。
+        /// </summary>
+        private void InitializeComponent()
+        {
+            DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
+            lblHyojiBi = new Label();
+            dtpShukkaBi = new DateTimePicker();
+            lblIchiranSetsumei = new Label();
+            dgvIchiran = new DataGridView();
+            colHatsuJikoku = new DataGridViewTextBoxColumn();
+            colShukkaNo = new DataGridViewTextBoxColumn();
+            colShaBan = new DataGridViewTextBoxColumn();
+            colSekoshaMei = new DataGridViewTextBoxColumn();
+            colGenbaMei = new DataGridViewTextBoxColumn();
+            colHaigoNo = new DataGridViewTextBoxColumn();
+            colSeizoRyo = new DataGridViewTextBoxColumn();
+            colRuikeiDaisu = new DataGridViewTextBoxColumn();
+            lblShukkaNo = new Label();
+            txtShukkaNo = new TextBox();
+            lblShukkaBi = new Label();
+            txtShukkaBi = new TextBox();
+            lblShaBan = new Label();
+            txtShaBan = new TextBox();
+            lblSeizoRyo = new Label();
+            txtSeizoRyo = new TextBox();
+            lblRuikeiDaisu = new Label();
+            txtRuikeiDaisu = new TextBox();
+            lblHatsuJikoku = new Label();
+            txtHatsuJikoku = new TextBox();
+            lblYoteiNo = new Label();
+            cboYoteiNo = new ComboBox();
+            lblYoteiSetsumei = new Label();
+            lblKeiyaku = new Label();
+            cboKeiyaku = new ComboBox();
+            lblHaigo = new Label();
+            cboHaigo = new ComboBox();
+            btnShinki = new Button();
+            btnToroku = new Button();
+            btnSakujo = new Button();
+            btnTojiru = new Button();
+            btnNonyusho = new Button();
+            ((System.ComponentModel.ISupportInitialize)dgvIchiran).BeginInit();
+            SuspendLayout();
+            //
+            // lblHyojiBi
+            //
+            lblHyojiBi.AutoSize = true;
+            lblHyojiBi.Location = new Point(20, 15);
+            lblHyojiBi.Name = "lblHyojiBi";
+            lblHyojiBi.Size = new Size(41, 12);
+            lblHyojiBi.TabIndex = 0;
+            lblHyojiBi.Text = "出荷日";
+            //
+            // dtpShukkaBi
+            //
+            dtpShukkaBi.Format = DateTimePickerFormat.Short;
+            dtpShukkaBi.Location = new Point(70, 12);
+            dtpShukkaBi.Name = "dtpShukkaBi";
+            dtpShukkaBi.Size = new Size(110, 19);
+            dtpShukkaBi.TabIndex = 1;
+            dtpShukkaBi.ValueChanged += dtpShukkaBi_ValueChanged;
+            //
+            // lblIchiranSetsumei
+            //
+            lblIchiranSetsumei.AutoSize = true;
+            lblIchiranSetsumei.Location = new Point(195, 15);
+            lblIchiranSetsumei.Name = "lblIchiranSetsumei";
+            lblIchiranSetsumei.Size = new Size(353, 12);
+            lblIchiranSetsumei.TabIndex = 2;
+            lblIchiranSetsumei.Text = "その日の伝票を発時刻順に出します。行を選ぶと下の入力欄で直せます。";
+            //
+            // dgvIchiran
+            //
+            dgvIchiran.AllowUserToAddRows = false;
+            dgvIchiran.AllowUserToDeleteRows = false;
+            dgvIchiran.AllowUserToResizeRows = false;
+            dgvIchiran.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            dgvIchiran.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colHatsuJikoku, colShukkaNo, colShaBan, colSekoshaMei, colGenbaMei, colHaigoNo, colSeizoRyo, colRuikeiDaisu });
+            dgvIchiran.Location = new Point(12, 40);
+            dgvIchiran.MultiSelect = false;
+            dgvIchiran.Name = "dgvIchiran";
+            dgvIchiran.ReadOnly = true;
+            dgvIchiran.RowHeadersVisible = false;
+            dgvIchiran.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvIchiran.Size = new Size(776, 172);
+            dgvIchiran.TabIndex = 3;
+            dgvIchiran.CellClick += dgvIchiran_CellClick;
+            dgvIchiran.SelectionChanged += dgvIchiran_SelectionChanged;
+            //
+            // colHatsuJikoku
+            //
+            colHatsuJikoku.DataPropertyName = "HATSU_JIKOKU";
+            colHatsuJikoku.HeaderText = "発時刻";
+            colHatsuJikoku.Name = "colHatsuJikoku";
+            colHatsuJikoku.ReadOnly = true;
+            colHatsuJikoku.Width = 60;
+            //
+            // colShukkaNo
+            //
+            colShukkaNo.DataPropertyName = "SHUKKA_NO";
+            colShukkaNo.HeaderText = "出荷No";
+            colShukkaNo.Name = "colShukkaNo";
+            colShukkaNo.ReadOnly = true;
+            colShukkaNo.Width = 60;
+            //
+            // colShaBan
+            //
+            colShaBan.DataPropertyName = "SHA_BAN";
+            colShaBan.HeaderText = "車番";
+            colShaBan.Name = "colShaBan";
+            colShaBan.ReadOnly = true;
+            colShaBan.Width = 50;
+            //
+            // colSekoshaMei
+            //
+            colSekoshaMei.DataPropertyName = "SEKOSHA_MEI";
+            colSekoshaMei.HeaderText = "施工者名";
+            colSekoshaMei.Name = "colSekoshaMei";
+            colSekoshaMei.ReadOnly = true;
+            colSekoshaMei.Width = 110;
+            //
+            // colGenbaMei
+            //
+            colGenbaMei.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            colGenbaMei.MinimumWidth = 60;
+            colGenbaMei.DataPropertyName = "GENBA_MEI";
+            colGenbaMei.HeaderText = "現場名";
+            colGenbaMei.Name = "colGenbaMei";
+            colGenbaMei.ReadOnly = true;
+            //
+            // colHaigoNo
+            //
+            colHaigoNo.DataPropertyName = "HAIGO_NO";
+            colHaigoNo.HeaderText = "配合番号";
+            colHaigoNo.Name = "colHaigoNo";
+            colHaigoNo.ReadOnly = true;
+            colHaigoNo.Width = 70;
+            //
+            // colSeizoRyo
+            //
+            dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle1.Format = "0.00";
+            colSeizoRyo.DefaultCellStyle = dataGridViewCellStyle1;
+            colSeizoRyo.DataPropertyName = "SEIZO_RYO";
+            colSeizoRyo.HeaderText = "製造量";
+            colSeizoRyo.Name = "colSeizoRyo";
+            colSeizoRyo.ReadOnly = true;
+            colSeizoRyo.Width = 60;
+            //
+            // colRuikeiDaisu
+            //
+            dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleRight;
+            colRuikeiDaisu.DefaultCellStyle = dataGridViewCellStyle2;
+            colRuikeiDaisu.DataPropertyName = "RUIKEI_DAISU";
+            colRuikeiDaisu.HeaderText = "累計台数";
+            colRuikeiDaisu.Name = "colRuikeiDaisu";
+            colRuikeiDaisu.ReadOnly = true;
+            colRuikeiDaisu.Width = 70;
+            //
+            // lblShukkaNo
+            //
+            lblShukkaNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblShukkaNo.AutoSize = true;
+            lblShukkaNo.Location = new Point(20, 225);
+            lblShukkaNo.Name = "lblShukkaNo";
+            lblShukkaNo.Size = new Size(65, 12);
+            lblShukkaNo.TabIndex = 4;
+            lblShukkaNo.Text = "出荷No（*）";
+            //
+            // txtShukkaNo
+            //
+            txtShukkaNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtShukkaNo.ImeMode = ImeMode.Disable;
+            txtShukkaNo.Location = new Point(115, 222);
+            txtShukkaNo.MaxLength = 10;
+            txtShukkaNo.Name = "txtShukkaNo";
+            txtShukkaNo.Size = new Size(100, 19);
+            txtShukkaNo.TabIndex = 5;
+            //
+            // lblShukkaBi
+            //
+            lblShukkaBi.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblShukkaBi.AutoSize = true;
+            lblShukkaBi.Location = new Point(20, 252);
+            lblShukkaBi.Name = "lblShukkaBi";
+            lblShukkaBi.Size = new Size(65, 12);
+            lblShukkaBi.TabIndex = 6;
+            lblShukkaBi.Text = "出荷日（*）";
+            //
+            // txtShukkaBi
+            //
+            txtShukkaBi.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtShukkaBi.ImeMode = ImeMode.Disable;
+            txtShukkaBi.Location = new Point(115, 249);
+            txtShukkaBi.MaxLength = 10;
+            txtShukkaBi.Name = "txtShukkaBi";
+            txtShukkaBi.Size = new Size(80, 19);
+            txtShukkaBi.TabIndex = 7;
+            //
+            // lblShaBan
+            //
+            lblShaBan.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblShaBan.AutoSize = true;
+            lblShaBan.Location = new Point(20, 279);
+            lblShaBan.Name = "lblShaBan";
+            lblShaBan.Size = new Size(53, 12);
+            lblShaBan.TabIndex = 8;
+            lblShaBan.Text = "車番（*）";
+            //
+            // txtShaBan
+            //
+            txtShaBan.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtShaBan.ImeMode = ImeMode.Disable;
+            txtShaBan.Location = new Point(115, 276);
+            txtShaBan.MaxLength = 10;
+            txtShaBan.Name = "txtShaBan";
+            txtShaBan.Size = new Size(80, 19);
+            txtShaBan.TabIndex = 9;
+            //
+            // lblSeizoRyo
+            //
+            lblSeizoRyo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblSeizoRyo.AutoSize = true;
+            lblSeizoRyo.Location = new Point(20, 306);
+            lblSeizoRyo.Name = "lblSeizoRyo";
+            lblSeizoRyo.Size = new Size(83, 12);
+            lblSeizoRyo.TabIndex = 10;
+            lblSeizoRyo.Text = "製造量（*）m³";
+            //
+            // txtSeizoRyo
+            //
+            txtSeizoRyo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtSeizoRyo.ImeMode = ImeMode.Disable;
+            txtSeizoRyo.Location = new Point(115, 303);
+            txtSeizoRyo.MaxLength = 5;
+            txtSeizoRyo.Name = "txtSeizoRyo";
+            txtSeizoRyo.Size = new Size(60, 19);
+            txtSeizoRyo.TabIndex = 11;
+            txtSeizoRyo.TextAlign = HorizontalAlignment.Right;
+            //
+            // lblRuikeiDaisu
+            //
+            lblRuikeiDaisu.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblRuikeiDaisu.AutoSize = true;
+            lblRuikeiDaisu.Location = new Point(20, 333);
+            lblRuikeiDaisu.Name = "lblRuikeiDaisu";
+            lblRuikeiDaisu.Size = new Size(77, 12);
+            lblRuikeiDaisu.TabIndex = 12;
+            lblRuikeiDaisu.Text = "累計台数（*）";
+            //
+            // txtRuikeiDaisu
+            //
+            txtRuikeiDaisu.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtRuikeiDaisu.ImeMode = ImeMode.Disable;
+            txtRuikeiDaisu.Location = new Point(115, 330);
+            txtRuikeiDaisu.MaxLength = 4;
+            txtRuikeiDaisu.Name = "txtRuikeiDaisu";
+            txtRuikeiDaisu.Size = new Size(50, 19);
+            txtRuikeiDaisu.TabIndex = 13;
+            txtRuikeiDaisu.TextAlign = HorizontalAlignment.Right;
+            //
+            // lblHatsuJikoku
+            //
+            lblHatsuJikoku.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblHatsuJikoku.AutoSize = true;
+            lblHatsuJikoku.Location = new Point(20, 360);
+            lblHatsuJikoku.Name = "lblHatsuJikoku";
+            lblHatsuJikoku.Size = new Size(65, 12);
+            lblHatsuJikoku.TabIndex = 14;
+            lblHatsuJikoku.Text = "発時刻（*）";
+            //
+            // txtHatsuJikoku
+            //
+            txtHatsuJikoku.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtHatsuJikoku.ImeMode = ImeMode.Disable;
+            txtHatsuJikoku.Location = new Point(115, 357);
+            txtHatsuJikoku.MaxLength = 5;
+            txtHatsuJikoku.Name = "txtHatsuJikoku";
+            txtHatsuJikoku.Size = new Size(50, 19);
+            txtHatsuJikoku.TabIndex = 15;
+            //
+            // lblYoteiNo
+            //
+            lblYoteiNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblYoteiNo.AutoSize = true;
+            lblYoteiNo.Location = new Point(245, 225);
+            lblYoteiNo.Name = "lblYoteiNo";
+            lblYoteiNo.Size = new Size(53, 12);
+            lblYoteiNo.TabIndex = 16;
+            lblYoteiNo.Text = "予定番号";
+            //
+            // cboYoteiNo
+            //
+            cboYoteiNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            cboYoteiNo.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboYoteiNo.FormattingEnabled = true;
+            cboYoteiNo.Location = new Point(335, 222);
+            cboYoteiNo.Name = "cboYoteiNo";
+            cboYoteiNo.Size = new Size(260, 20);
+            cboYoteiNo.TabIndex = 17;
+            cboYoteiNo.SelectionChangeCommitted += cboYoteiNo_SelectionChangeCommitted;
+            //
+            // lblYoteiSetsumei
+            //
+            lblYoteiSetsumei.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblYoteiSetsumei.AutoSize = true;
+            lblYoteiSetsumei.Location = new Point(335, 252);
+            lblYoteiSetsumei.Name = "lblYoteiSetsumei";
+            lblYoteiSetsumei.Size = new Size(221, 12);
+            lblYoteiSetsumei.TabIndex = 18;
+            lblYoteiSetsumei.Text = "（選ぶと出荷日・契約・配合を引き継ぎます）";
+            //
+            // lblKeiyaku
+            //
+            lblKeiyaku.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblKeiyaku.AutoSize = true;
+            lblKeiyaku.Location = new Point(245, 279);
+            lblKeiyaku.Name = "lblKeiyaku";
+            lblKeiyaku.Size = new Size(77, 12);
+            lblKeiyaku.TabIndex = 19;
+            lblKeiyaku.Text = "契約コード（*）";
+            //
+            // cboKeiyaku
+            //
+            cboKeiyaku.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            cboKeiyaku.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboKeiyaku.FormattingEnabled = true;
+            cboKeiyaku.Location = new Point(335, 276);
+            cboKeiyaku.Name = "cboKeiyaku";
+            cboKeiyaku.Size = new Size(280, 20);
+            cboKeiyaku.TabIndex = 20;
+            //
+            // lblHaigo
+            //
+            lblHaigo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblHaigo.AutoSize = true;
+            lblHaigo.Location = new Point(245, 306);
+            lblHaigo.Name = "lblHaigo";
+            lblHaigo.Size = new Size(77, 12);
+            lblHaigo.TabIndex = 21;
+            lblHaigo.Text = "配合番号（*）";
+            //
+            // cboHaigo
+            //
+            cboHaigo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            cboHaigo.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboHaigo.FormattingEnabled = true;
+            cboHaigo.Location = new Point(335, 303);
+            cboHaigo.Name = "cboHaigo";
+            cboHaigo.Size = new Size(280, 20);
+            cboHaigo.TabIndex = 22;
+            //
+            // btnShinki
+            //
+            btnShinki.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnShinki.Location = new Point(438, 390);
+            btnShinki.Name = "btnShinki";
+            btnShinki.Size = new Size(80, 28);
+            btnShinki.TabIndex = 23;
+            btnShinki.Text = "新規";
+            btnShinki.UseVisualStyleBackColor = true;
+            btnShinki.Click += btnShinki_Click;
+            //
+            // btnToroku
+            //
+            btnToroku.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnToroku.Location = new Point(528, 390);
+            btnToroku.Name = "btnToroku";
+            btnToroku.Size = new Size(80, 28);
+            btnToroku.TabIndex = 24;
+            btnToroku.Text = "登録";
+            btnToroku.UseVisualStyleBackColor = true;
+            btnToroku.Click += btnToroku_Click;
+            //
+            // btnSakujo
+            //
+            btnSakujo.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnSakujo.Location = new Point(618, 390);
+            btnSakujo.Name = "btnSakujo";
+            btnSakujo.Size = new Size(80, 28);
+            btnSakujo.TabIndex = 25;
+            btnSakujo.Text = "削除";
+            btnSakujo.UseVisualStyleBackColor = true;
+            btnSakujo.Click += btnSakujo_Click;
+            //
+            // btnTojiru
+            //
+            btnTojiru.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnTojiru.Location = new Point(708, 390);
+            btnTojiru.Name = "btnTojiru";
+            btnTojiru.Size = new Size(80, 28);
+            btnTojiru.TabIndex = 26;
+            btnTojiru.Text = "閉じる";
+            btnTojiru.UseVisualStyleBackColor = true;
+            btnTojiru.Click += btnTojiru_Click;
+            //
+            // btnNonyusho
+            //
+            btnNonyusho.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnNonyusho.Location = new Point(338, 390);
+            btnNonyusho.Name = "btnNonyusho";
+            btnNonyusho.Size = new Size(80, 28);
+            btnNonyusho.TabIndex = 27;
+            btnNonyusho.Text = "納入書";
+            btnNonyusho.UseVisualStyleBackColor = true;
+            btnNonyusho.Click += btnNonyusho_Click;
+            //
+            // FrmJisseki
+            //
+            AutoScaleDimensions = new SizeF(6F, 12F);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(800, 430);
+            Controls.Add(btnNonyusho);
+            Controls.Add(btnTojiru);
+            Controls.Add(btnSakujo);
+            Controls.Add(btnToroku);
+            Controls.Add(btnShinki);
+            Controls.Add(cboHaigo);
+            Controls.Add(lblHaigo);
+            Controls.Add(cboKeiyaku);
+            Controls.Add(lblKeiyaku);
+            Controls.Add(lblYoteiSetsumei);
+            Controls.Add(cboYoteiNo);
+            Controls.Add(lblYoteiNo);
+            Controls.Add(txtHatsuJikoku);
+            Controls.Add(lblHatsuJikoku);
+            Controls.Add(txtRuikeiDaisu);
+            Controls.Add(lblRuikeiDaisu);
+            Controls.Add(txtSeizoRyo);
+            Controls.Add(lblSeizoRyo);
+            Controls.Add(txtShaBan);
+            Controls.Add(lblShaBan);
+            Controls.Add(txtShukkaBi);
+            Controls.Add(lblShukkaBi);
+            Controls.Add(txtShukkaNo);
+            Controls.Add(lblShukkaNo);
+            Controls.Add(dgvIchiran);
+            Controls.Add(lblIchiranSetsumei);
+            Controls.Add(dtpShukkaBi);
+            Controls.Add(lblHyojiBi);
+            Font = new Font("MS UI Gothic", 9F, FontStyle.Regular, GraphicsUnit.Point, 128);
+            MinimumSize = new Size(640, 420);
+            Name = "FrmJisseki";
+            StartPosition = FormStartPosition.CenterParent;
+            Text = "出荷実績";
+            Load += FrmJisseki_Load;
+            Shown += FrmJisseki_Shown;
+            ((System.ComponentModel.ISupportInitialize)dgvIchiran).EndInit();
+            ResumeLayout(false);
+            PerformLayout();
+        }
+
+        #endregion
+
+        private Label lblHyojiBi;
+        private DateTimePicker dtpShukkaBi;
+        private Label lblIchiranSetsumei;
+        private DataGridView dgvIchiran;
+        private DataGridViewTextBoxColumn colHatsuJikoku;
+        private DataGridViewTextBoxColumn colShukkaNo;
+        private DataGridViewTextBoxColumn colShaBan;
+        private DataGridViewTextBoxColumn colSekoshaMei;
+        private DataGridViewTextBoxColumn colGenbaMei;
+        private DataGridViewTextBoxColumn colHaigoNo;
+        private DataGridViewTextBoxColumn colSeizoRyo;
+        private DataGridViewTextBoxColumn colRuikeiDaisu;
+        private Label lblShukkaNo;
+        private TextBox txtShukkaNo;
+        private Label lblShukkaBi;
+        private TextBox txtShukkaBi;
+        private Label lblShaBan;
+        private TextBox txtShaBan;
+        private Label lblSeizoRyo;
+        private TextBox txtSeizoRyo;
+        private Label lblRuikeiDaisu;
+        private TextBox txtRuikeiDaisu;
+        private Label lblHatsuJikoku;
+        private TextBox txtHatsuJikoku;
+        private Label lblYoteiNo;
+        private ComboBox cboYoteiNo;
+        private Label lblYoteiSetsumei;
+        private Label lblKeiyaku;
+        private ComboBox cboKeiyaku;
+        private Label lblHaigo;
+        private ComboBox cboHaigo;
+        private Button btnShinki;
+        private Button btnToroku;
+        private Button btnSakujo;
+        private Button btnTojiru;
+        private Button btnNonyusho;
+    }
+}

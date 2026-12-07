@@ -1,0 +1,27 @@
+## ビルド成果物
+bin/
+obj/
+publish/*
+!publish/LegacyShukka.exe
+[Dd]ebug/
+[Rr]elease/
+*.pubxml.user
+
+## テスト結果
+TestResults/
+coverage*.xml
+*.trx
+
+## データベース（起動時に作られる）
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+## Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userprefs
