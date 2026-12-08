@@ -76,7 +76,7 @@ public sealed record TanniryoHeader(
 }
 
 /// <summary>
-/// 計算の入力（1出荷分）。DB なしで組み立てればテストできる
+/// 計算の入力（1出荷分）
 /// </summary>
 /// <param name="Header">ヘッダー情報（製造量と容積割増を計算に使う）</param>
 /// <param name="Bins">計量ビン（M_BIN）</param>

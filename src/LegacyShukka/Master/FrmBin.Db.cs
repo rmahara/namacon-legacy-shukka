@@ -6,7 +6,7 @@ using LegacyShukka.Report;
 namespace LegacyShukka.Master
 {
     /// <summary>
-    /// 計量ビンマスタの DB の処理と入力値の決まり（テストから呼ぶので internal static にしている）
+    /// 計量ビンマスタの DB の処理と入力値の決まり
     /// </summary>
     public partial class FrmBin
     {

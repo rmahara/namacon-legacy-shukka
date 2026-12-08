@@ -302,7 +302,7 @@ public static partial class DbInit
     private static void InsertDokaju1(SqliteConnection cn, SqliteTransaction tran)
     {
         // ---- 2026-12-01 ----
-        // 001-01-01（12/01 発 08:20、A04163） 設計書の1件目（テストの期待値に使う）
+        // 001-01-01（12/01 発 08:20、A04163）
         InsertBatch(cn, tran, "2026-12-01", "001-01-01", 1, 1, "08:12", 2.00m, BINS_A04163,
             new[] { 614m, 273.1m, 698m, 618m, 450m, 1105m, 912m, 6.14m, 3.06m },
             new[] { 614m, 269.7m, 693m, 616m, 442m, 1102m, 918m, 6.08m, 3.04m },

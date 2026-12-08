@@ -28,7 +28,7 @@ public enum NonyushoMojiShurui
 public sealed record NonyushoSeru(RectangleF Rect, string Moji, NonyushoMojiShurui Shurui, StringAlignment Yoko, bool IsWaku);
 
 /// <summary>
-/// レディーミクストコンクリート納入書の紙面のレイアウト計算（A5 横、1伝票1ページ）。Graphics を使わないのでテストできる。
+/// レディーミクストコンクリート納入書の紙面のレイアウト計算（A5 横、1伝票1ページ）。
 /// 単位はすべて 1/100 インチ（PrintDocument の既定の単位）、文字の大きさはポイント。
 /// 紙面の並び（上から）: タイトル → 宛先と No.・納入年月日 → 表（製造会社名〜備考）→ 荷受職員認印・出荷係の枠
 /// </summary>

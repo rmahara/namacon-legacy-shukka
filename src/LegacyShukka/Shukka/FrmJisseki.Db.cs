@@ -10,7 +10,7 @@ namespace LegacyShukka.Shukka
     public partial class FrmJisseki
     {
         // ============================================================
-        // DB の処理（テストから呼ぶので internal static にしている）
+        // DB の処理
         // ============================================================
 
         /// <summary>

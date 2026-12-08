@@ -106,7 +106,7 @@ namespace LegacyShukka.Report
         }
 
         /// <summary>
-        /// 「Microsoft Print to PDF」プリンターで filePath に PDF を書き出す（入っているプリンターを渡す版。テストで使う）
+        /// 「Microsoft Print to PDF」プリンターで filePath に PDF を書き出す（入っているプリンターを渡す版）
         /// </summary>
         /// <param name="filePath">保存先</param>
         /// <param name="installedPrinters">この PC に入っているプリンターの名前</param>
@@ -116,7 +116,7 @@ namespace LegacyShukka.Report
         }
 
         /// <summary>
-        /// filePath に PDF を書き出す（印刷の処理と待つ時間を渡す版。テストで使う）
+        /// filePath に PDF を書き出す（印刷の処理と待つ時間を渡す版）
         /// </summary>
         /// <param name="filePath">保存先</param>
         /// <param name="installedPrinters">この PC に入っているプリンターの名前</param>

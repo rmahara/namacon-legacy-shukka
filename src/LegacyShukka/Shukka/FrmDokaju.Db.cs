@@ -9,7 +9,7 @@ namespace LegacyShukka.Shukka
     public partial class FrmDokaju
     {
         // ============================================================
-        // DB の処理（テストから呼ぶので internal static にしている）
+        // DB の処理
         // ============================================================
 
         /// <summary>

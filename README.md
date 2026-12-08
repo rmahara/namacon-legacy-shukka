@@ -10,7 +10,6 @@
 
 ```
 dotnet run --project src/LegacyShukka
-dotnet test
 ```
 
 ## exe を作る

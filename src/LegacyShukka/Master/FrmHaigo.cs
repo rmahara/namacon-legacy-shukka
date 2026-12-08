@@ -648,7 +648,7 @@ namespace LegacyShukka.Master
         private const int HANEI_KAKUNIN_GYO_MAX = 3;
 
         /// <summary>
-        /// いまの一覧で反映したときの確認メッセージ（確認が要らない、または反映できないときは null）。テストから呼ぶ
+        /// いまの一覧で反映したときの確認メッセージ（確認が要らない、または反映できないときは null）
         /// </summary>
         internal string? GetHaneiKakuninMsg()
         {

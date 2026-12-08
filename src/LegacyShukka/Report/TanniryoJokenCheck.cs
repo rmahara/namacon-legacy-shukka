@@ -3,7 +3,7 @@ using System.Globalization;
 namespace LegacyShukka.Report;
 
 /// <summary>
-/// 単位量計量印字記録 出力条件の入力チェック（画面から呼ぶ。テストできるように画面と分けている）
+/// 単位量計量印字記録 出力条件の入力チェック（画面から呼ぶ）
 /// </summary>
 public static class TanniryoJokenCheck
 {

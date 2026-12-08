@@ -17,7 +17,6 @@ public static class DbAccess
 
     /// <summary>
     /// DB ファイルのパス。既定は exe と同じフォルダの shukka.db。
-    /// テストでは一時フォルダのパスに差し替える
     /// </summary>
     public static string DbPath { get; set; } = Path.Combine(AppContext.BaseDirectory, DB_FILE_NAME);
 

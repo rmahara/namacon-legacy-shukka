@@ -18,7 +18,7 @@ public sealed record TanniryoGyoIchi(int GyoNo, int BlockNo, int BlockNaiNo, int
 }
 
 /// <summary>
-/// 計量印字記録の紙面のレイアウト計算。Graphics を使わないのでテストできる。
+/// 計量印字記録の紙面のレイアウト計算。
 /// 単位はすべて 1/100 インチ（PrintDocument の既定の単位）、文字の大きさはポイント。
 /// A4 縦。紙面の並び（上から）: タイトル → ヘッダー（4行）→ 列見出し（材料の名前とビン記号の2段）→ 表の行。
 /// 表の左は 材料（見出し）｜単位｜バッチ の欄、その右に使っている材料の列が並ぶ。

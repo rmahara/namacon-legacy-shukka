@@ -33,7 +33,7 @@ namespace LegacyShukka.Shukka
         /// <summary>新規のバッチを入力しているときは true（登録済みのバッチを表示しているときは false）</summary>
         private bool _isShinki;
 
-        /// <summary>新規のバッチを入力している状態か（テストで使う）</summary>
+        /// <summary>新規のバッチを入力している状態か</summary>
         internal bool IsShinki => _isShinki;
 
         /// <summary>出荷日を画面の処理で変えている間は true（日付を変えたときの再表示をしない）</summary>

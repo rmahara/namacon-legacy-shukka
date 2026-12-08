@@ -4,7 +4,7 @@ using LegacyShukka.Common;
 namespace LegacyShukka.Master
 {
     /// <summary>
-    /// 配合情報の DB の処理（テストから呼ぶので internal static にしている）
+    /// 配合情報の DB の処理
     /// </summary>
     public partial class FrmHaigo
     {

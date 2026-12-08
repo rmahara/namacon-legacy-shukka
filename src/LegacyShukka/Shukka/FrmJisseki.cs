@@ -23,7 +23,7 @@ namespace LegacyShukka.Shukka
         /// <summary>表示している登録済みの伝票のキー（新規入力のときは null）</summary>
         private DenpyoKey? _sentakuKey;
 
-        /// <summary>新規の伝票を入力している状態か（テストで使う）</summary>
+        /// <summary>新規の伝票を入力している状態か</summary>
         internal bool IsShinki => _isShinki;
 
         // 入力欄の桁数

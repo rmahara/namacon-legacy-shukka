@@ -18,7 +18,7 @@ public sealed record NonyushoRuikeiGyo(int RuikeiDaisu, string HatsuJikoku, deci
 public sealed record NonyushoHaigoRetsu(string Midashi, string Atai);
 
 /// <summary>
-/// 納入書を組み立てる入力（DB から読んだ値）。Kumitate に渡せば DB なしでテストできる。
+/// 納入書を組み立てる入力（DB から読んだ値）。
 /// DenpyoNo は伝票No（その予定の累計台数の数字。例: 2）
 /// </summary>
 public sealed record NonyushoNyuryoku(
@@ -43,7 +43,7 @@ public sealed record NonyushoNyuryoku(
 
 /// <summary>
 /// レディーミクストコンクリート納入書の1伝票分（設計書 7-2）。印字する文字列まで作る（空欄は ""）。
-/// DB から読むのは Sakusei、組み立て（計算）は Kumitate。Graphics を使わないのでテストできる
+/// DB から読むのは Sakusei、組み立て（計算）は Kumitate
 /// </summary>
 public sealed class NonyushoData
 {

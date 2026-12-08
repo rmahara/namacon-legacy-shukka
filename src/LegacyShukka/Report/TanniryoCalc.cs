@@ -317,7 +317,7 @@ public static partial class TanniryoCalc
     // ============================================================
 
     /// <summary>
-    /// 1出荷分の帳票の値を計算する。DB を使わないので、入力を組み立てればテストできる。
+    /// 1出荷分の帳票の値を計算する。DB は使わない。
     /// 計算はすべて decimal、丸めは四捨五入（Marume.Round）
     /// </summary>
     /// <param name="nyuryoku">計算の入力</param>
