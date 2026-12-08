@@ -30,7 +30,9 @@ public sealed class NonyushoDataTests : GamenTestBase
     {
         var data = NonyushoData.Sakusei(Dk("2026-12-01", "001-01-01"));
 
-        Assert.Equal("001-01-01", data.ShukkaNo);
+        // No. は伝票No（その予定の累計台数の数字）
+        Assert.Equal("1", data.DenpyoNo);
+        Assert.Equal("2", NonyushoData.Sakusei(Dk("2026-12-01", "001-02-02")).DenpyoNo);
         Assert.Equal("2026年12月1日", data.NonyuBi);
         Assert.Equal("架空生コンクリート株式会社", data.KaishaMei);
         Assert.Equal("架空工場", data.KojoMei);
@@ -127,7 +129,7 @@ public sealed class NonyushoDataTests : GamenTestBase
 public sealed class NonyushoKeisanTests
 {
     private static NonyushoNyuryoku Nyuryoku(IReadOnlyList<BinJoho>? bins = null, params HaigoTanniJoho[] tanni) => new(
-        ShukkaNo: "T-01",
+        DenpyoNo: "1",
         ShukkaBi: "2026-12-01",
         SekoshaMei: "テスト施工",
         GenbaMei: "テスト現場",
@@ -190,22 +192,24 @@ public sealed class NonyushoKeisanTests
     }
 
     [Fact]
-    public void 累計は発時刻順_同じ時刻は伝票番号順にこの伝票まで足す()
+    public void 累計は発時刻順_同じ時刻は伝票No順にこの伝票まで足す()
     {
-        // 001-01-03 は伝票番号は大きいが発時刻が一番早い。001-01-01 と 001-01-02 は同じ時刻
+        // 伝票No 3 は番号は大きいが発時刻が一番早い。1 と 2 は同じ時刻。同じ時刻の 12 と 4 は数字で比べて 4 が先
         var gyo = new[]
         {
-            new NonyushoRuikeiGyo("001-01-03", "08:00", 1.00m),
-            new NonyushoRuikeiGyo("001-01-02", "08:30", 2.00m),
-            new NonyushoRuikeiGyo("001-01-01", "08:30", 4.00m),
-            new NonyushoRuikeiGyo("001-01-04", "10:00", 8.00m),
+            new NonyushoRuikeiGyo(3, "08:00", 1.00m),
+            new NonyushoRuikeiGyo(2, "08:30", 2.00m),
+            new NonyushoRuikeiGyo(1, "08:30", 4.00m),
+            new NonyushoRuikeiGyo(12, "10:00", 16.00m),
+            new NonyushoRuikeiGyo(4, "10:00", 8.00m),
         };
 
-        Assert.Equal(1.00m, NonyushoData.KeisanRuikei(gyo, "001-01-03"));
-        Assert.Equal(5.00m, NonyushoData.KeisanRuikei(gyo, "001-01-01"));
-        Assert.Equal(7.00m, NonyushoData.KeisanRuikei(gyo, "001-01-02"));
-        Assert.Equal(15.00m, NonyushoData.KeisanRuikei(gyo, "001-01-04"));
-        Assert.Null(NonyushoData.KeisanRuikei(gyo, "001-01-05"));
+        Assert.Equal(1.00m, NonyushoData.KeisanRuikei(gyo, 3));
+        Assert.Equal(5.00m, NonyushoData.KeisanRuikei(gyo, 1));
+        Assert.Equal(7.00m, NonyushoData.KeisanRuikei(gyo, 2));
+        Assert.Equal(15.00m, NonyushoData.KeisanRuikei(gyo, 4));
+        Assert.Equal(31.00m, NonyushoData.KeisanRuikei(gyo, 12));
+        Assert.Null(NonyushoData.KeisanRuikei(gyo, 5));
     }
 
     [Fact]
@@ -341,7 +345,9 @@ public sealed class NonyushoPrintTests : GamenTestBase
 
         Assert.Contains("レディーミクストコンクリート納入書", moji);
         Assert.Contains("架空開発株式会社 殿", moji);
-        Assert.Contains("001-01-02", moji);
+        // No. は伝票No（その予定の累計台数）の数字だけ。「出荷No-枝番-累計台数」の形では出さない
+        Assert.Equal("2", moji[moji.IndexOf("No.") + 1]);
+        Assert.DoesNotContain("001-01-02", moji);
         Assert.Contains("2026年12月1日", moji);
         Assert.Contains("3.50 m³", moji);
         Assert.Contains("7.25 m³", moji);
@@ -401,9 +407,10 @@ public sealed class NonyushoPrintTests : GamenTestBase
     }
 
     [Fact]
-    public void PDFの初期ファイル名は納入書_出荷日_伝票番号()
+    public void PDFの初期ファイル名は納入書_出荷日_出荷No枝番_伝票No()
     {
-        Assert.Equal("納入書_2026-12-01_001-01-01.pdf", NonyushoPrint.GetPdfFileMei(Dk("2026-12-01", "001-01-01")));
+        Assert.Equal("納入書_2026-12-01_001-01_1.pdf", NonyushoPrint.GetPdfFileMei(Dk("2026-12-01", "001-01-01")));
+        Assert.Equal("納入書_2026-12-01_001-02_3.pdf", NonyushoPrint.GetPdfFileMei(Dk("2026-12-01", "001-02-03")));
     }
 
     [Theory]
@@ -737,7 +744,7 @@ public sealed class NonyushoGamenTests : GamenTestBase
             using var frm = new FrmJisseki();
             frm.ShokiHyoji();
             frm.ShowShukkaBi(new DateTime(2026, 12, 2));
-            StaHelper.ClickIchiranGyo(frm, "colShukkaNo", "003-01-01");
+            StaHelper.ClickIchiranGyoData(frm, "DENPYO_KEY", "003-01-01");
             sentaku = frm.GetNonyushoTaishoKey();
             frm.ShowShinki();
             shinki = frm.GetNonyushoTaishoKey();

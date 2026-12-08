@@ -7,7 +7,9 @@ namespace LegacyShukka.Shukka
     /// <summary>
     /// 出荷予定。キーは 出荷日＋出荷No＋枝番（画面には「出荷No-枝番」で出す）。
     /// 新規のときは、出荷日・契約・配合から登録時に自動で振る（同じ出荷日・同じ契約の予定があればその出荷No で枝番を次の番号に、
-    /// なければその出荷日の次の出荷No で枝番 01）。登録済みの予定の出荷日・契約・配合は変えられない（キーが変わるため）
+    /// なければその出荷日の次の出荷No で枝番 01）。登録済みの予定の出荷日・契約・配合は変えられない（キーが変わるため）。
+    /// 一覧は日付のプルダウン（予定がある出荷日を新しい順）で選んだ日の予定だけを出す。開いたときは今日の予定があれば今日、
+    /// なければ一番新しい日を選ぶ。予定を登録したらその日を、削除したらその日（予定がなくなったら初めの日）を選び直す
     /// </summary>
     public partial class FrmYotei : Form
     {
@@ -90,6 +92,18 @@ namespace LegacyShukka.Shukka
             }
         }
 
+        private void cboHyojiBi_SelectionChangeCommitted(object? sender, EventArgs e)
+        {
+            try
+            {
+                SelectHyojiBi(GetSentakuHyojiBi());
+            }
+            catch (Exception ex)
+            {
+                GamenUtil.ShowException(this, "出荷予定の一覧を読み込めませんでした。", ex);
+            }
+        }
+
         private void btnShinki_Click(object? sender, EventArgs e)
         {
             ShowShinki();
@@ -140,8 +154,7 @@ namespace LegacyShukka.Shukka
                     return;
                 }
                 DeleteYotei(key);
-                ShowIchiran(null);
-                ClearInput();
+                ShowSakujoGo();
                 GamenUtil.ShowInfo(this, "削除しました。");
             }
             catch (Exception ex)
@@ -160,22 +173,70 @@ namespace LegacyShukka.Shukka
         // ============================================================
 
         /// <summary>
-        /// 開いたときの表示（コンボボックスと一覧を作り、新規入力の状態にする）
+        /// 開いたときの表示（コンボボックスと、初めの日の一覧を作り、新規入力の状態にする）
         /// </summary>
         internal void ShokiHyoji()
         {
             GamenUtil.BindCombo(cboKeiyaku, ComboList.GetKeiyakuList(), "KEIYAKU_CD", "HYOJI");
             GamenUtil.BindCombo(cboHaigo, ComboList.GetHaigoList(), "HAIGO_NO", "HYOJI");
+            ShowHizukeList(null);
             ShowIchiran(null);
             ClearInput();
         }
 
         /// <summary>
-        /// 一覧を表示する。sentaku があればその行を選ぶ
+        /// 日付のプルダウンを作り直して hizuke（yyyy-MM-dd）を選ぶ。null か予定がない日なら初めの日（GetShokiHyojiBi）を選ぶ
+        /// </summary>
+        private void ShowHizukeList(string? hizuke)
+        {
+            DataTable dt = GetShukkaBiList();
+            var list = dt.Rows.Cast<DataRow>().Select(r => DbAccess.ToStr(r["SHUKKA_BI"])).ToList();
+            GamenUtil.BindCombo(cboHyojiBi, dt, "SHUKKA_BI", "SHUKKA_BI");
+            GamenUtil.SelectCombo(cboHyojiBi, hizuke != null && list.Contains(hizuke) ? hizuke : GetShokiHyojiBi(list, DateTime.Today));
+        }
+
+        /// <summary>日付のプルダウンで選んでいる出荷日（yyyy-MM-dd。予定が1件もなければ空文字）</summary>
+        private string GetSentakuHyojiBi()
+        {
+            return DbAccess.ToStr(cboHyojiBi.SelectedValue);
+        }
+
+        /// <summary>
+        /// 日付のプルダウンで hizuke（yyyy-MM-dd）を選び、その日の一覧を出して新規入力の状態にする（日付を選んだとき）
+        /// </summary>
+        internal void SelectHyojiBi(string hizuke)
+        {
+            GamenUtil.SelectCombo(cboHyojiBi, hizuke);
+            ShowIchiran(null);
+            ClearInput();
+        }
+
+        /// <summary>
+        /// 削除した後の表示。日付のプルダウンを作り直し（その日の予定がなくなったら初めの日を選ぶ）、一覧を出して新規入力の状態にする
+        /// </summary>
+        internal void ShowSakujoGo()
+        {
+            ShowHizukeList(GetSentakuHyojiBi());
+            ShowIchiran(null);
+            ClearInput();
+        }
+
+        /// <summary>
+        /// 開いたときに選ぶ出荷日。hizuke（予定がある出荷日。新しい順）に今日があれば今日、なければ先頭（一番新しい日）。
+        /// 予定がなければ空文字
+        /// </summary>
+        internal static string GetShokiHyojiBi(IReadOnlyList<string> hizuke, DateTime today)
+        {
+            string kyo = GamenUtil.ToHizukeMojiretsu(today);
+            return hizuke.Contains(kyo) ? kyo : hizuke.FirstOrDefault() ?? "";
+        }
+
+        /// <summary>
+        /// 日付のプルダウンで選んでいる日の一覧を表示する。sentaku があればその行を選ぶ
         /// </summary>
         internal void ShowIchiran(YoteiKey? sentaku)
         {
-            dgvIchiran.DataSource = GetIchiran();
+            dgvIchiran.DataSource = GetIchiran(GetSentakuHyojiBi());
             dgvIchiran.ClearSelection();
             foreach (DataGridViewRow row in dgvIchiran.Rows)
             {
@@ -195,10 +256,12 @@ namespace LegacyShukka.Shukka
         }
 
         /// <summary>
-        /// 一覧の予定の行を選んで、入力欄に表示する（一覧にないときは何もしない）
+        /// 予定の出荷日を日付のプルダウンで選び（新しい日なら日付のプルダウンに足す）、一覧のその予定の行を選んで、
+        /// 入力欄に表示する（登録した後。一覧にないときは行を選ばない）
         /// </summary>
         internal void SelectYotei(YoteiKey key)
         {
+            ShowHizukeList(key.ShukkaBi);
             ShowIchiran(key);
             ShowSentakuGyo();
         }
@@ -213,14 +276,14 @@ namespace LegacyShukka.Shukka
         }
 
         /// <summary>
-        /// 入力欄を空にして、新規入力の状態にする
+        /// 入力欄を空にして、新規入力の状態にする（出荷日は日付のプルダウンで選んでいる日。変えてもよい）
         /// </summary>
         private void ClearInput()
         {
             _sentakuKey = null;
             SetKeyNyuryoku(true);
             txtShukkaNo.Text = "";
-            txtShukkaBi.Text = "";
+            txtShukkaBi.Text = GetSentakuHyojiBi();
             _keiyakuRendo.Clear();
             _haigoRendo.Clear();
             txtYoteiSuryo.Text = "";
@@ -329,9 +392,10 @@ namespace LegacyShukka.Shukka
         // ============================================================
 
         /// <summary>
-        /// 一覧のデータ（出荷日・出荷No・枝番の順）。「出荷No-枝番」（YOTEI_BANGOU）と、現場名と呼び方を付ける
+        /// 一覧のデータ（出荷日・出荷No・枝番の順）。「出荷No-枝番」（YOTEI_BANGOU）と、現場名と呼び方を付ける。
+        /// shukkaBi（yyyy-MM-dd）を渡すとその日の予定だけ、null なら全部の予定
         /// </summary>
-        internal static DataTable GetIchiran()
+        internal static DataTable GetIchiran(string? shukkaBi = null)
         {
             // 小数の列（TEXT）は一覧の書式（0.00）が効くよう decimal の列にする
             return DbAccess.ToSuchiRetsu(DbAccess.Query(
@@ -340,7 +404,15 @@ namespace LegacyShukka.Shukka
                 "FROM T_YOTEI Y " +
                 "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = Y.KEIYAKU_CD " +
                 "LEFT JOIN M_HAIGO H ON H.HAIGO_NO = Y.HAIGO_NO " +
-                "ORDER BY Y.SHUKKA_BI, Y.SHUKKA_NO, Y.EDABAN"), "YOTEI_SURYO");
+                "WHERE @SHUKKA_BI IS NULL OR Y.SHUKKA_BI = @SHUKKA_BI " +
+                "ORDER BY Y.SHUKKA_BI, Y.SHUKKA_NO, Y.EDABAN",
+                DbAccess.P("@SHUKKA_BI", shukkaBi)), "YOTEI_SURYO");
+        }
+
+        /// <summary>日付のプルダウン用の一覧。予定がある出荷日（SHUKKA_BI。yyyy-MM-dd）を新しい順に返す</summary>
+        internal static DataTable GetShukkaBiList()
+        {
+            return DbAccess.Query("SELECT DISTINCT SHUKKA_BI FROM T_YOTEI ORDER BY SHUKKA_BI DESC");
         }
 
         /// <summary>予定が登録済みか</summary>

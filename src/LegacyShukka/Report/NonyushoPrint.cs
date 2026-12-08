@@ -51,7 +51,7 @@ namespace LegacyShukka.Report
         {
             ArgumentNullException.ThrowIfNull(data);
             _data = data;
-            Document = new PrintDocument { DocumentName = NonyushoLayout.TITLE + "_" + data.ShukkaNo };
+            Document = new PrintDocument { DocumentName = NonyushoLayout.TITLE + "_" + data.DenpyoNo };
             Document.DefaultPageSettings.Landscape = true;
             Document.QueryPageSettings += Document_QueryPageSettings;
             Document.PrintPage += Document_PrintPage;
@@ -64,11 +64,14 @@ namespace LegacyShukka.Report
             Document.Dispose();
         }
 
-        /// <summary>PDF の初期ファイル名（納入書_{出荷日}_{伝票番号}.pdf。伝票番号は日ごとに 001 からなので出荷日を付ける）</summary>
+        /// <summary>
+        /// PDF の初期ファイル名（納入書_{出荷日}_{出荷No-枝番}_{伝票No}.pdf。例: 納入書_2026-12-01_001-01_2.pdf）。
+        /// 伝票No は予定ごとに 1 から、出荷No は日ごとに 001 からなので、出荷日と出荷No-枝番を付ける
+        /// </summary>
         public static string GetPdfFileMei(DenpyoKey key)
         {
             ArgumentNullException.ThrowIfNull(key);
-            return "納入書_" + key.ShukkaBi + "_" + key.Bangou + ".pdf";
+            return "納入書_" + key.ShukkaBi + "_" + key.Yotei.Bangou + "_" + key.DenpyoNo + ".pdf";
         }
 
         /// <summary>

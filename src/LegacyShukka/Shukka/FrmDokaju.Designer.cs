@@ -36,6 +36,7 @@ namespace LegacyShukka.Shukka
             DataGridViewCellStyle dataGridViewCellStyle6 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle7 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle8 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle9 = new DataGridViewCellStyle();
             lblShukkaBi = new Label();
             dtpShukkaBi = new DateTimePicker();
             lblBatchIchiran = new Label();
@@ -43,6 +44,7 @@ namespace LegacyShukka.Shukka
             colBatchKeiryoJikoku = new DataGridViewTextBoxColumn();
             colBatchRuikeiBatchNo = new DataGridViewTextBoxColumn();
             colBatchBatchNo = new DataGridViewTextBoxColumn();
+            colBatchYoteiBangou = new DataGridViewTextBoxColumn();
             colBatchShukkaNo = new DataGridViewTextBoxColumn();
             colBatchShaBan = new DataGridViewTextBoxColumn();
             colBatchGenbaMei = new DataGridViewTextBoxColumn();
@@ -111,7 +113,7 @@ namespace LegacyShukka.Shukka
             dgvBatch.AllowUserToResizeRows = false;
             dgvBatch.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvBatch.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvBatch.Columns.AddRange(new DataGridViewColumn[] { colBatchKeiryoJikoku, colBatchRuikeiBatchNo, colBatchShukkaNo, colBatchBatchNo, colBatchShaBan, colBatchGenbaMei, colBatchHaigoNo, colBatchNeriRyo });
+            dgvBatch.Columns.AddRange(new DataGridViewColumn[] { colBatchKeiryoJikoku, colBatchRuikeiBatchNo, colBatchYoteiBangou, colBatchShukkaNo, colBatchBatchNo, colBatchShaBan, colBatchGenbaMei, colBatchHaigoNo, colBatchNeriRyo });
             dgvBatch.Location = new Point(12, 40);
             dgvBatch.MultiSelect = false;
             dgvBatch.Name = "dgvBatch";
@@ -151,13 +153,23 @@ namespace LegacyShukka.Shukka
             colBatchBatchNo.ReadOnly = true;
             colBatchBatchNo.Width = 70;
             //
+            // colBatchYoteiBangou
+            //
+            colBatchYoteiBangou.DataPropertyName = "YOTEI_BANGOU";
+            colBatchYoteiBangou.HeaderText = "出荷No";
+            colBatchYoteiBangou.Name = "colBatchYoteiBangou";
+            colBatchYoteiBangou.ReadOnly = true;
+            colBatchYoteiBangou.Width = 60;
+            //
             // colBatchShukkaNo
             //
+            dataGridViewCellStyle9.Alignment = DataGridViewContentAlignment.MiddleRight;
+            colBatchShukkaNo.DefaultCellStyle = dataGridViewCellStyle9;
             colBatchShukkaNo.DataPropertyName = "DENPYO_NO";
             colBatchShukkaNo.HeaderText = "伝票No";
             colBatchShukkaNo.Name = "colBatchShukkaNo";
             colBatchShukkaNo.ReadOnly = true;
-            colBatchShukkaNo.Width = 80;
+            colBatchShukkaNo.Width = 60;
             //
             // colBatchShaBan
             //
@@ -501,6 +513,7 @@ namespace LegacyShukka.Shukka
         private DataGridViewTextBoxColumn colBatchKeiryoJikoku;
         private DataGridViewTextBoxColumn colBatchRuikeiBatchNo;
         private DataGridViewTextBoxColumn colBatchBatchNo;
+        private DataGridViewTextBoxColumn colBatchYoteiBangou;
         private DataGridViewTextBoxColumn colBatchShukkaNo;
         private DataGridViewTextBoxColumn colBatchShaBan;
         private DataGridViewTextBoxColumn colBatchGenbaMei;

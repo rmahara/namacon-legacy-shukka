@@ -16,13 +16,24 @@ public sealed class ShukkaKeyTests
     }
 
     [Fact]
-    public void 伝票の番号は予定の番号に累計台数2桁をつなぐ()
+    public void 伝票のキーの文字は予定の番号に累計台数2桁をつなぐ()
     {
         var key = DenpyoKey.Of(new YoteiKey("2026-12-01", 2, 1), 3);
 
         Assert.Equal("002-01-03", key.Bangou);
         Assert.Equal(new YoteiKey("2026-12-01", 2, 1), key.Yotei);
         Assert.Equal(new DenpyoKey("2026-12-01", 2, 1, 3), key);
+    }
+
+    [Fact]
+    public void 伝票Noは累計台数をそのまま数字で出し出荷No枝番とは別に出す()
+    {
+        var key = DenpyoKey.Of(new YoteiKey("2026-12-01", 2, 1), 3);
+        var junmei = DenpyoKey.Of(new YoteiKey("2026-12-01", 1, 1), 12);
+
+        Assert.Equal("3", key.DenpyoNo);
+        Assert.Equal("12", junmei.DenpyoNo);
+        Assert.Equal("出荷No 002-01 の伝票No 3", key.Hyoji);
     }
 
     [Theory]

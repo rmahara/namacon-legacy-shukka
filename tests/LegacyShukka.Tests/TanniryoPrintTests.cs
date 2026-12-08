@@ -205,7 +205,7 @@ public sealed class TanniryoPrintTests : IDisposable
     }
 
     [Fact]
-    public void プレビューでは伝票ごとに1ページ出荷日と伝票番号の順にA4縦で作られる()
+    public void プレビューでは伝票ごとに1ページ出荷日と出荷No枝番伝票Noの順にA4縦で作られる()
     {
         if (!HasPrinter())
         {

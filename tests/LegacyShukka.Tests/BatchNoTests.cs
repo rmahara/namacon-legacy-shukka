@@ -7,7 +7,7 @@ namespace LegacyShukka.Tests;
 /// <summary>
 /// 動荷重の2種類のバッチ番号（当日累計バッチ数 RUIKEI_BATCH_NO と、伝票の中のバッチ数 BATCH_NO）。
 /// サンプルデータのない日（2026-12-10、2026-12-11）に予定と伝票を作って確かめる
-/// （T1・T2 は 12-10 の予定 001-01 の伝票 001-01-01・001-01-02、T11 は 12-11 の伝票 001-01-01。T1 と T11 は伝票番号が同じで出荷日が違う）
+/// （T1・T2 は 12-10 の予定 001-01 の伝票 001-01-01・001-01-02、T11 は 12-11 の伝票 001-01-01。T1 と T11 は出荷No-枝番-伝票No が同じで出荷日が違う）
 /// </summary>
 [Collection("DB")]
 public sealed class BatchNoTests : GamenTestBase
@@ -94,7 +94,8 @@ public sealed class BatchNoTests : GamenTestBase
 
         Assert.Contains("当日累計", ex.Message);
         Assert.False(FrmDokaju.IsBatchSonzai(T2, 1));
-        Assert.Equal("001-01-01", FrmDokaju.GetRuikeiShiyoDenpyoNo(HI_A, 2));
+        // メッセージに出すので、出荷No-枝番と伝票No（数字）で返す
+        Assert.Equal("出荷No 001-01 の伝票No 1", FrmDokaju.GetRuikeiShiyoDenpyoNo(HI_A, 2));
         Assert.Equal("", FrmDokaju.GetRuikeiShiyoDenpyoNo(HI_A, 3));
     }
 
@@ -172,13 +173,13 @@ public sealed class BatchNoTests : GamenTestBase
 
         var gyo = dt.Rows.Cast<System.Data.DataRow>()
             .Select(r => DbAccess.ToStr(r["KEIRYO_JIKOKU"]) + " " + DbAccess.ToStr(r["RUIKEI_BATCH_NO"]) + " " +
-                         DbAccess.ToStr(r["DENPYO_NO"]) + " " + DbAccess.ToStr(r["BATCH_NO"]))
+                         DbAccess.ToStr(r["DENPYO_KEY"]) + " " + DbAccess.ToStr(r["BATCH_NO"]))
             .ToArray();
         Assert.Equal(new[] { "08:10 1 001-01-01 1", "08:14 3 001-01-02 1", "08:14 9 001-01-01 2" }, gyo);
     }
 
     [Fact]
-    public void 伝票番号が同じでも出荷日が違えば別の伝票で当日累計とバッチ数はそれぞれの日で数える()
+    public void 出荷No枝番伝票Noが同じでも出荷日が違えば別の伝票で当日累計とバッチ数はそれぞれの日で数える()
     {
         MakeHiA();
         Assert.Equal(T11, AddJisseki(HI_B, "08:20"));

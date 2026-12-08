@@ -82,8 +82,8 @@ public class TanniryoKeikokuTests
         string? msg = FrmTanniryoPreview.GetKeikokuMessage(new[] { TanniryoCalc.Keisan(afure), TanniryoCalc.Keisan(futsu) });
 
         Assert.NotNull(msg);
-        // 出荷日と伝票No（出荷No-枝番-累計台数）で伝票がわかる
-        Assert.Contains("2026-12-01 伝票No 001-01-02: ビン 3（セメント）は", msg);
+        // 出荷日と出荷No-枝番と伝票No（その予定の累計台数）で伝票がわかる
+        Assert.Contains("2026-12-01 出荷No 001-01 の伝票No 2: ビン 3（セメント）は", msg);
         Assert.DoesNotContain("001-02-01", msg);
     }
 

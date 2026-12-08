@@ -38,7 +38,7 @@ namespace LegacyShukka.Report
         /// <summary>
         /// 対象を指定して開く
         /// </summary>
-        /// <param name="denpyoList">対象の伝票（出荷日・伝票番号の順。1件 1ページ以上）</param>
+        /// <param name="denpyoList">対象の伝票（出荷日・出荷No・枝番・伝票No の順。1件 1ページ以上）</param>
         /// <param name="isKijunInji">true: 合否判定基準の行を印字する</param>
         public FrmTanniryoPreview(IReadOnlyList<DenpyoKey> denpyoList, bool isKijunInji)
         {
@@ -92,12 +92,13 @@ namespace LegacyShukka.Report
 
         /// <summary>
         /// 表示する伝票の警告（TanniryoKekka.Keikoku）を1つのメッセージにまとめる。
-        /// 1行に「2026-12-01 伝票No 001-01-02: 警告」（出荷日と伝票番号）。警告のある伝票がなければ null
+        /// 1行に「2026-12-01 出荷No 001-01 の伝票No 2: 警告」（出荷日と出荷No-枝番と伝票No）。警告のある伝票がなければ null
         /// </summary>
         internal static string? GetKeikokuMessage(IEnumerable<TanniryoKekka> kekkaList)
         {
             var gyo = kekkaList
-                .SelectMany(k => k.Keikoku.Select(msg => k.Header.ShukkaBi + " 伝票No " + k.Header.DenpyoNo + ": " + msg))
+                .SelectMany(k => k.Keikoku.Select(msg =>
+                    k.Header.ShukkaBi + " 出荷No " + k.Header.ShukkaNo + " の伝票No " + k.Header.DenpyoNo + ": " + msg))
                 .ToList();
             if (gyo.Count == 0)
             {

@@ -30,18 +30,20 @@ namespace LegacyShukka.Shukka
         {
             DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle3 = new DataGridViewCellStyle();
             lblHyojiBi = new Label();
             dtpShukkaBi = new DateTimePicker();
             lblIchiranSetsumei = new Label();
             dgvIchiran = new DataGridView();
             colHatsuJikoku = new DataGridViewTextBoxColumn();
+            colYoteiBangou = new DataGridViewTextBoxColumn();
             colShukkaNo = new DataGridViewTextBoxColumn();
             colShaBan = new DataGridViewTextBoxColumn();
             colSekoshaMei = new DataGridViewTextBoxColumn();
             colGenbaMei = new DataGridViewTextBoxColumn();
             colHaigoNo = new DataGridViewTextBoxColumn();
             colSeizoRyo = new DataGridViewTextBoxColumn();
-            colRuikeiDaisu = new DataGridViewTextBoxColumn();
+            colTojitsuRuikeiDaisu = new DataGridViewTextBoxColumn();
             lblShukkaNo = new Label();
             txtShukkaNo = new TextBox();
             lblShukkaBi = new Label();
@@ -50,8 +52,8 @@ namespace LegacyShukka.Shukka
             txtShaBan = new TextBox();
             lblSeizoRyo = new Label();
             txtSeizoRyo = new TextBox();
-            lblRuikeiDaisu = new Label();
-            txtRuikeiDaisu = new TextBox();
+            lblTojitsuRuikeiDaisu = new Label();
+            txtTojitsuRuikeiDaisu = new TextBox();
             lblHatsuJikoku = new Label();
             txtHatsuJikoku = new TextBox();
             lblShukkaNoEdaban = new Label();
@@ -105,7 +107,7 @@ namespace LegacyShukka.Shukka
             dgvIchiran.AllowUserToResizeRows = false;
             dgvIchiran.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvIchiran.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colHatsuJikoku, colShukkaNo, colShaBan, colSekoshaMei, colGenbaMei, colHaigoNo, colSeizoRyo, colRuikeiDaisu });
+            dgvIchiran.Columns.AddRange(new DataGridViewColumn[] { colHatsuJikoku, colYoteiBangou, colShukkaNo, colShaBan, colSekoshaMei, colGenbaMei, colHaigoNo, colSeizoRyo, colTojitsuRuikeiDaisu });
             dgvIchiran.Location = new Point(12, 40);
             dgvIchiran.MultiSelect = false;
             dgvIchiran.Name = "dgvIchiran";
@@ -125,13 +127,23 @@ namespace LegacyShukka.Shukka
             colHatsuJikoku.ReadOnly = true;
             colHatsuJikoku.Width = 60;
             //
+            // colYoteiBangou
+            //
+            colYoteiBangou.DataPropertyName = "YOTEI_BANGOU";
+            colYoteiBangou.HeaderText = "出荷No";
+            colYoteiBangou.Name = "colYoteiBangou";
+            colYoteiBangou.ReadOnly = true;
+            colYoteiBangou.Width = 60;
+            //
             // colShukkaNo
             //
+            dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleRight;
+            colShukkaNo.DefaultCellStyle = dataGridViewCellStyle3;
             colShukkaNo.DataPropertyName = "DENPYO_NO";
             colShukkaNo.HeaderText = "伝票No";
             colShukkaNo.Name = "colShukkaNo";
             colShukkaNo.ReadOnly = true;
-            colShukkaNo.Width = 80;
+            colShukkaNo.Width = 60;
             //
             // colShaBan
             //
@@ -177,15 +189,15 @@ namespace LegacyShukka.Shukka
             colSeizoRyo.ReadOnly = true;
             colSeizoRyo.Width = 60;
             //
-            // colRuikeiDaisu
+            // colTojitsuRuikeiDaisu
             //
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleRight;
-            colRuikeiDaisu.DefaultCellStyle = dataGridViewCellStyle2;
-            colRuikeiDaisu.DataPropertyName = "RUIKEI_DAISU";
-            colRuikeiDaisu.HeaderText = "累計台数";
-            colRuikeiDaisu.Name = "colRuikeiDaisu";
-            colRuikeiDaisu.ReadOnly = true;
-            colRuikeiDaisu.Width = 70;
+            colTojitsuRuikeiDaisu.DefaultCellStyle = dataGridViewCellStyle2;
+            colTojitsuRuikeiDaisu.DataPropertyName = "TOJITSU_RUIKEI_DAISU";
+            colTojitsuRuikeiDaisu.HeaderText = "当日伝票累計台数";
+            colTojitsuRuikeiDaisu.Name = "colTojitsuRuikeiDaisu";
+            colTojitsuRuikeiDaisu.ReadOnly = true;
+            colTojitsuRuikeiDaisu.Width = 120;
             //
             // lblShukkaNo
             //
@@ -201,7 +213,7 @@ namespace LegacyShukka.Shukka
             //
             txtShukkaNo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             txtShukkaNo.ImeMode = ImeMode.Disable;
-            txtShukkaNo.Location = new Point(115, 222);
+            txtShukkaNo.Location = new Point(125, 222);
             txtShukkaNo.MaxLength = 10;
             txtShukkaNo.Name = "txtShukkaNo";
             txtShukkaNo.Size = new Size(100, 19);
@@ -221,7 +233,7 @@ namespace LegacyShukka.Shukka
             //
             txtShukkaBi.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             txtShukkaBi.ImeMode = ImeMode.Disable;
-            txtShukkaBi.Location = new Point(115, 249);
+            txtShukkaBi.Location = new Point(125, 249);
             txtShukkaBi.MaxLength = 10;
             txtShukkaBi.Name = "txtShukkaBi";
             txtShukkaBi.Size = new Size(80, 19);
@@ -241,7 +253,7 @@ namespace LegacyShukka.Shukka
             //
             txtShaBan.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             txtShaBan.ImeMode = ImeMode.Disable;
-            txtShaBan.Location = new Point(115, 276);
+            txtShaBan.Location = new Point(125, 276);
             txtShaBan.MaxLength = 10;
             txtShaBan.Name = "txtShaBan";
             txtShaBan.Size = new Size(80, 19);
@@ -261,33 +273,33 @@ namespace LegacyShukka.Shukka
             //
             txtSeizoRyo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             txtSeizoRyo.ImeMode = ImeMode.Disable;
-            txtSeizoRyo.Location = new Point(115, 303);
+            txtSeizoRyo.Location = new Point(125, 303);
             txtSeizoRyo.MaxLength = 5;
             txtSeizoRyo.Name = "txtSeizoRyo";
             txtSeizoRyo.Size = new Size(60, 19);
             txtSeizoRyo.TabIndex = 11;
             txtSeizoRyo.TextAlign = HorizontalAlignment.Right;
             //
-            // lblRuikeiDaisu
+            // lblTojitsuRuikeiDaisu
             //
-            lblRuikeiDaisu.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            lblRuikeiDaisu.AutoSize = true;
-            lblRuikeiDaisu.Location = new Point(20, 333);
-            lblRuikeiDaisu.Name = "lblRuikeiDaisu";
-            lblRuikeiDaisu.Size = new Size(77, 12);
-            lblRuikeiDaisu.TabIndex = 12;
-            lblRuikeiDaisu.Text = "累計台数";
+            lblTojitsuRuikeiDaisu.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            lblTojitsuRuikeiDaisu.AutoSize = true;
+            lblTojitsuRuikeiDaisu.Location = new Point(20, 333);
+            lblTojitsuRuikeiDaisu.Name = "lblTojitsuRuikeiDaisu";
+            lblTojitsuRuikeiDaisu.Size = new Size(101, 12);
+            lblTojitsuRuikeiDaisu.TabIndex = 12;
+            lblTojitsuRuikeiDaisu.Text = "当日伝票累計台数";
             //
-            // txtRuikeiDaisu
+            // txtTojitsuRuikeiDaisu
             //
-            txtRuikeiDaisu.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            txtRuikeiDaisu.ImeMode = ImeMode.Disable;
-            txtRuikeiDaisu.Location = new Point(115, 330);
-            txtRuikeiDaisu.MaxLength = 4;
-            txtRuikeiDaisu.Name = "txtRuikeiDaisu";
-            txtRuikeiDaisu.Size = new Size(50, 19);
-            txtRuikeiDaisu.TabIndex = 13;
-            txtRuikeiDaisu.TextAlign = HorizontalAlignment.Right;
+            txtTojitsuRuikeiDaisu.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            txtTojitsuRuikeiDaisu.ImeMode = ImeMode.Disable;
+            txtTojitsuRuikeiDaisu.Location = new Point(125, 330);
+            txtTojitsuRuikeiDaisu.MaxLength = 4;
+            txtTojitsuRuikeiDaisu.Name = "txtTojitsuRuikeiDaisu";
+            txtTojitsuRuikeiDaisu.Size = new Size(50, 19);
+            txtTojitsuRuikeiDaisu.TabIndex = 13;
+            txtTojitsuRuikeiDaisu.TextAlign = HorizontalAlignment.Right;
             //
             // lblHatsuJikoku
             //
@@ -303,7 +315,7 @@ namespace LegacyShukka.Shukka
             //
             txtHatsuJikoku.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             txtHatsuJikoku.ImeMode = ImeMode.Disable;
-            txtHatsuJikoku.Location = new Point(115, 357);
+            txtHatsuJikoku.Location = new Point(125, 357);
             txtHatsuJikoku.MaxLength = 5;
             txtHatsuJikoku.Name = "txtHatsuJikoku";
             txtHatsuJikoku.Size = new Size(50, 19);
@@ -476,8 +488,8 @@ namespace LegacyShukka.Shukka
             Controls.Add(lblShukkaNoEdaban);
             Controls.Add(txtHatsuJikoku);
             Controls.Add(lblHatsuJikoku);
-            Controls.Add(txtRuikeiDaisu);
-            Controls.Add(lblRuikeiDaisu);
+            Controls.Add(txtTojitsuRuikeiDaisu);
+            Controls.Add(lblTojitsuRuikeiDaisu);
             Controls.Add(txtSeizoRyo);
             Controls.Add(lblSeizoRyo);
             Controls.Add(txtShaBan);
@@ -509,13 +521,14 @@ namespace LegacyShukka.Shukka
         private Label lblIchiranSetsumei;
         private DataGridView dgvIchiran;
         private DataGridViewTextBoxColumn colHatsuJikoku;
+        private DataGridViewTextBoxColumn colYoteiBangou;
         private DataGridViewTextBoxColumn colShukkaNo;
         private DataGridViewTextBoxColumn colShaBan;
         private DataGridViewTextBoxColumn colSekoshaMei;
         private DataGridViewTextBoxColumn colGenbaMei;
         private DataGridViewTextBoxColumn colHaigoNo;
         private DataGridViewTextBoxColumn colSeizoRyo;
-        private DataGridViewTextBoxColumn colRuikeiDaisu;
+        private DataGridViewTextBoxColumn colTojitsuRuikeiDaisu;
         private Label lblShukkaNo;
         private TextBox txtShukkaNo;
         private Label lblShukkaBi;
@@ -524,8 +537,8 @@ namespace LegacyShukka.Shukka
         private TextBox txtShaBan;
         private Label lblSeizoRyo;
         private TextBox txtSeizoRyo;
-        private Label lblRuikeiDaisu;
-        private TextBox txtRuikeiDaisu;
+        private Label lblTojitsuRuikeiDaisu;
+        private TextBox txtTojitsuRuikeiDaisu;
         private Label lblHatsuJikoku;
         private TextBox txtHatsuJikoku;
         private Label lblShukkaNoEdaban;

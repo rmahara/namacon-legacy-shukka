@@ -55,7 +55,7 @@ public sealed record DokajuJoho(int BatchNo, int BinNo, decimal? NeriRyo, decima
 /// <param name="Yobikata">呼び方</param>
 /// <param name="ShaBan">車番</param>
 /// <param name="SeizoRyo">製造量（m³）</param>
-/// <param name="RuikeiDaisu">累計台数（その予定の何台目か）</param>
+/// <param name="RuikeiDaisu">累計台数（その予定の何台目か。帳票には伝票No として出す）</param>
 /// <param name="HatsuJikoku">発時刻（HH:mm）</param>
 /// <param name="YosekiWarimashi">容積割増（例: 1.018）</param>
 public sealed record TanniryoHeader(
@@ -71,10 +71,8 @@ public sealed record TanniryoHeader(
     string HatsuJikoku,
     decimal? YosekiWarimashi)
 {
-    /// <summary>伝票番号（出荷No-枝番-累計台数。例: 001-01-02）。累計台数がなければ出荷No-枝番</summary>
-    public string DenpyoNo => RuikeiDaisu is int daisu
-        ? ShukkaNo + "-" + daisu.ToString("00", System.Globalization.CultureInfo.InvariantCulture)
-        : ShukkaNo;
+    /// <summary>伝票No（累計台数の数字。例: 2）。累計台数がなければ空文字。出荷No-枝番（ShukkaNo）とは別の欄に出す</summary>
+    public string DenpyoNo => RuikeiDaisu?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
 }
 
 /// <summary>

@@ -291,7 +291,7 @@ public sealed class CodeComboGamenTests : GamenTestBase
         }
         else
         {
-            StaHelper.ClickIchiranGyo(frm, "colShukkaNo", key);
+            StaHelper.ClickIchiranGyoData(frm, "DENPYO_KEY", key);
         }
     }
 
@@ -331,14 +331,14 @@ public sealed class CodeComboGamenTests : GamenTestBase
         return DbAccess.ToStr(dt.Rows[i][GetCodeRetsu(ran)]);
     }
 
-    /// <summary>開いたときの一覧の最後の行のキー（予定は「出荷日|出荷No-枝番」、実績は伝票番号）と、その行の欄のコード</summary>
+    /// <summary>開いたときの一覧の最後の行のキー（予定は「出荷日|出荷No-枝番」、実績は伝票のキーの文字）と、その行の欄のコード</summary>
     private static (string Key, string Code) GetIchiranGyo(string gamen, string ran)
     {
         DataTable dt = gamen == YOTEI ? FrmYotei.GetIchiran() : FrmJisseki.GetIchiran(FrmJisseki.GetSaishinShukkaBi());
         DataRow row = dt.Rows[dt.Rows.Count - 1];
         string key = gamen == YOTEI
             ? DbAccess.ToStr(row["SHUKKA_BI"]) + "|" + DbAccess.ToStr(row["YOTEI_BANGOU"])
-            : DbAccess.ToStr(row["DENPYO_NO"]);
+            : DbAccess.ToStr(row["DENPYO_KEY"]);
         return (key, DbAccess.ToStr(row[GetCodeRetsu(ran)]));
     }
 }

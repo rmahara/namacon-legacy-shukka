@@ -76,6 +76,19 @@ public sealed class SampleDataTests : GamenTestBase
     }
 
     [Fact]
+    public void 当日伝票累計台数は出荷日ごとに発時刻順の1からの通し番号()
+    {
+        var denpyo = DbAccess.Query("SELECT SHUKKA_BI, TOJITSU_RUIKEI_DAISU FROM T_JISSEKI ORDER BY SHUKKA_BI, HATSU_JIKOKU, SHUKKA_NO, EDABAN, RUIKEI_DAISU")
+            .Rows.Cast<DataRow>().ToList();
+
+        Assert.All(denpyo, r => Assert.NotEqual(DBNull.Value, r["TOJITSU_RUIKEI_DAISU"]));
+        foreach (var hi in denpyo.GroupBy(r => DbAccess.ToStr(r["SHUKKA_BI"])))
+        {
+            Assert.Equal(Enumerable.Range(1, hi.Count()).Select(n => (int?)n), hi.Select(r => DbAccess.ToInt(r["TOJITSU_RUIKEI_DAISU"])));
+        }
+    }
+
+    [Fact]
     public void 出荷Noは出荷日ごとに契約ごとの001からの通し番号で枝番は同じ契約の配合違い()
     {
         var yotei = DbAccess.Query("SELECT SHUKKA_BI, SHUKKA_NO, EDABAN, KEIYAKU_CD, HAIGO_NO FROM T_YOTEI ORDER BY SHUKKA_BI, SHUKKA_NO, EDABAN")

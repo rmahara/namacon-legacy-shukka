@@ -163,7 +163,7 @@ public sealed class NonyushoLayout
         // 右上: No.・納入年月日（2行の枠）。左: 宛先
         float ueTop = titleRect.Bottom + TITLE_ATO_SUKIMA;
         var ueRect = new RectangleF(naka.Right - UE_KOMOKU_HABA - UE_ATAI_HABA, ueTop, UE_KOMOKU_HABA + UE_ATAI_HABA, UE_GYO_TAKASA * 2);
-        AddKomokuAtai(seru, ueRect.Left, ueTop, UE_GYO_TAKASA, UE_KOMOKU_HABA, ueRect.Right, "No.", data.ShukkaNo);
+        AddKomokuAtai(seru, ueRect.Left, ueTop, UE_GYO_TAKASA, UE_KOMOKU_HABA, ueRect.Right, "No.", data.DenpyoNo);
         AddKomokuAtai(seru, ueRect.Left, ueTop + UE_GYO_TAKASA, UE_GYO_TAKASA, UE_KOMOKU_HABA, ueRect.Right, "納入年月日", data.NonyuBi);
         var atesakiRect = RectangleF.FromLTRB(naka.Left, ueTop, ueRect.Left - ATESAKI_SUKIMA, ueRect.Bottom);
         seru.Add(new NonyushoSeru(atesakiRect, data.Atesaki, NonyushoMojiShurui.Atesaki, StringAlignment.Near, false));

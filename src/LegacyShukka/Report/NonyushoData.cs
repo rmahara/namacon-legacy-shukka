@@ -7,10 +7,10 @@ namespace LegacyShukka.Report;
 /// <summary>
 /// 累計の計算に使う伝票1件（同じ予定（出荷日・出荷No・枝番）の伝票）
 /// </summary>
-/// <param name="ShukkaNo">伝票番号（出荷No-枝番-累計台数。例: 001-01-02）</param>
+/// <param name="RuikeiDaisu">累計台数（その予定の何台目か。伝票No）</param>
 /// <param name="HatsuJikoku">発時刻（HH:mm）</param>
 /// <param name="SeizoRyo">製造量（m³）</param>
-public sealed record NonyushoRuikeiGyo(string ShukkaNo, string HatsuJikoku, decimal? SeizoRyo);
+public sealed record NonyushoRuikeiGyo(int RuikeiDaisu, string HatsuJikoku, decimal? SeizoRyo);
 
 /// <summary>
 /// 納入書の配合表の1列（見出しと配合計画値の文字列）
@@ -19,10 +19,10 @@ public sealed record NonyushoHaigoRetsu(string Midashi, string Atai);
 
 /// <summary>
 /// 納入書を組み立てる入力（DB から読んだ値）。Kumitate に渡せば DB なしでテストできる。
-/// ShukkaNo は伝票番号（出荷No-枝番-累計台数。例: 001-01-02）
+/// DenpyoNo は伝票No（その予定の累計台数の数字。例: 2）
 /// </summary>
 public sealed record NonyushoNyuryoku(
-    string ShukkaNo,
+    string DenpyoNo,
     string ShukkaBi,
     string SekoshaMei,
     string GenbaMei,
@@ -72,8 +72,8 @@ public sealed class NonyushoData
 
     private static readonly char[] KUGIRI = { ' ', '　', '\t' };
 
-    /// <summary>No.（伝票番号。出荷No-枝番-累計台数。例: 001-01-02）</summary>
-    public string ShukkaNo { get; init; } = "";
+    /// <summary>No.（伝票No。その予定の累計台数の数字。例: 2）</summary>
+    public string DenpyoNo { get; init; } = "";
     /// <summary>納入年月日（yyyy年M月d日）</summary>
     public string NonyuBi { get; init; } = "";
     /// <summary>宛先（施工者名＋殿）</summary>
@@ -142,20 +142,20 @@ public sealed class NonyushoData
             key.P());
         if (dt.Rows.Count == 0)
         {
-            throw new InvalidOperationException("出荷日 " + key.ShukkaBi + " の伝票No " + key.Bangou + " の出荷実績がありません。");
+            throw new InvalidOperationException("出荷日 " + key.ShukkaBi + " の" + key.Hyoji + " の出荷実績がありません。");
         }
 
         DataRow r = dt.Rows[0];
         string shukkaBi = DbAccess.ToStr(r["SHUKKA_BI"]);
         return new NonyushoNyuryoku(
-            ShukkaNo: key.Bangou,
+            DenpyoNo: key.DenpyoNo,
             ShukkaBi: shukkaBi,
             SekoshaMei: DbAccess.ToStr(r["SEKOSHA_MEI"]),
             GenbaMei: DbAccess.ToStr(r["GENBA_MEI"]),
             ShaBan: DbAccess.ToStr(r["SHA_BAN"]),
             HatsuJikoku: DbAccess.ToStr(r["HATSU_JIKOKU"]),
             SeizoRyo: DbAccess.ToDecimal(r["SEIZO_RYO"]),
-            Ruikei: KeisanRuikei(YomikomiRuikei(key.Yotei), key.Bangou),
+            Ruikei: KeisanRuikei(YomikomiRuikei(key.Yotei), key.RuikeiDaisu),
             Yobikata: DbAccess.ToStr(r["YOBIKATA"]),
             YobiKyodo: DbAccess.ToInt(r["YOBI_KYODO"]),
             Slump: DbAccess.ToInt(r["SLUMP"]),
@@ -175,12 +175,12 @@ public sealed class NonyushoData
     private static IReadOnlyList<NonyushoRuikeiGyo> YomikomiRuikei(YoteiKey yotei)
     {
         DataTable dt = DbAccess.Query(
-            "SELECT " + DenpyoKey.BangouSql("J") + " AS DENPYO_NO, J.HATSU_JIKOKU, J.SEIZO_RYO FROM T_JISSEKI J " +
+            "SELECT J.RUIKEI_DAISU, J.HATSU_JIKOKU, J.SEIZO_RYO FROM T_JISSEKI J " +
             "WHERE " + YoteiKey.Where("J"),
             yotei.P());
         return dt.Rows.Cast<DataRow>()
             .Select(r => new NonyushoRuikeiGyo(
-                DbAccess.ToStr(r["DENPYO_NO"]),
+                DbAccess.ToInt(r["RUIKEI_DAISU"]) ?? 0,
                 DbAccess.ToStr(r["HATSU_JIKOKU"]),
                 DbAccess.ToDecimal(r["SEIZO_RYO"])))
             .ToList();
@@ -201,7 +201,7 @@ public sealed class NonyushoData
 
         return new NonyushoData
         {
-            ShukkaNo = n.ShukkaNo,
+            DenpyoNo = n.DenpyoNo,
             NonyuBi = FormatNonyuBi(n.ShukkaBi),
             Atesaki = n.SekoshaMei + " " + KEISHO,
             KaishaMei = n.KaishaMei,
@@ -229,17 +229,17 @@ public sealed class NonyushoData
     }
 
     /// <summary>
-    /// 累計 ＝ 伝票を発時刻順（同じ時刻は伝票番号順）に並べて、先頭から shukkaNo（伝票番号）の伝票までの製造量の合計。
-    /// shukkaNo の伝票がなければ null
+    /// 累計 ＝ 同じ予定の伝票を発時刻順（同じ時刻は伝票No（累計台数）の小さい順）に並べて、先頭から ruikeiDaisu の伝票までの製造量の合計。
+    /// ruikeiDaisu の伝票がなければ null
     /// </summary>
-    public static decimal? KeisanRuikei(IEnumerable<NonyushoRuikeiGyo> gyo, string shukkaNo)
+    public static decimal? KeisanRuikei(IEnumerable<NonyushoRuikeiGyo> gyo, int ruikeiDaisu)
     {
         ArgumentNullException.ThrowIfNull(gyo);
         decimal goukei = 0m;
-        foreach (var g in gyo.OrderBy(g => g.HatsuJikoku, StringComparer.Ordinal).ThenBy(g => g.ShukkaNo, StringComparer.Ordinal))
+        foreach (var g in gyo.OrderBy(g => g.HatsuJikoku, StringComparer.Ordinal).ThenBy(g => g.RuikeiDaisu))
         {
             goukei += g.SeizoRyo ?? 0m;
-            if (g.ShukkaNo == shukkaNo)
+            if (g.RuikeiDaisu == ruikeiDaisu)
             {
                 return goukei;
             }

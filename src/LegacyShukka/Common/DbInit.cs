@@ -105,8 +105,9 @@ public static partial class DbInit
             SHIJI_RYO  TEXT,
             PRIMARY KEY (SHUKKA_BI, SHUKKA_NO, EDABAN, BIN_NO)
         )",
-        // 出荷実績（伝票。予定の子）。主キーは 予定のキー＋累計台数（その予定の何台目か）。
-        // 契約・配合は予定と同じ値を入れる（登録のときに予定から写す）
+        // 出荷実績（伝票。予定の子）。主キーは 予定のキー＋累計台数（その予定の何台目か。画面・帳票の伝票No）。
+        // 契約・配合は予定と同じ値を入れる（登録のときに予定から写す）。
+        // TOJITSU_RUIKEI_DAISU は当日伝票累計台数（その出荷日の伝票の通し番号。出荷No・枝番をまたいで続く。登録時にその日の最大＋1）
         @"CREATE TABLE IF NOT EXISTS T_JISSEKI (
             SHUKKA_BI     TEXT NOT NULL,
             SHUKKA_NO     INTEGER NOT NULL,
@@ -117,6 +118,7 @@ public static partial class DbInit
             SHA_BAN       TEXT,
             SEIZO_RYO     TEXT,
             HATSU_JIKOKU  TEXT,
+            TOJITSU_RUIKEI_DAISU  INTEGER,
             PRIMARY KEY (SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU)
         )",
         // 動荷重（表面水含む。伝票の子）。主キーは 伝票のキー＋バッチ数＋ビン番号。
@@ -176,6 +178,37 @@ public static partial class DbInit
         IkoKey(cn, tran);
         // 列を足す移行の後に、小数の列が REAL の前の版のテーブルを TEXT の列で作り直す（DbInitIko.cs）
         IkoSuchiText(cn, tran);
+        // 当日伝票累計台数は、キーの移行・作り直しの後に列を足して振る（作り直したテーブルでは空欄になるため）
+        AddRetsuIfNashi(cn, tran, "T_JISSEKI", "TOJITSU_RUIKEI_DAISU", "INTEGER");
+        IkoTojitsuRuikeiDaisu(cn, tran);
+    }
+
+    /// <summary>
+    /// 当日伝票累計台数が空欄の伝票に番号を振る（列がなかった前の版の DB と、列を足す前の版の画面で登録した伝票）。
+    /// 出荷日ごとに、その日の最大＋1 から、発時刻・出荷No・枝番・累計台数の順（伝票の一覧と同じ並び）に振る。
+    /// 登録した日時は持っていないので、出荷の順を表す発時刻で並べる（前の版の DB は全部空欄なので 1 から振ることになる）。
+    /// 振ってある番号は変えない。毎回の起動で動くが、空欄がなければ何も変えない
+    /// </summary>
+    private static void IkoTojitsuRuikeiDaisu(SqliteConnection cn, SqliteTransaction tran)
+    {
+        var dt = DbAccess.Query(cn, tran,
+            "SELECT SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU FROM T_JISSEKI WHERE TOJITSU_RUIKEI_DAISU IS NULL " +
+            "ORDER BY SHUKKA_BI, HATSU_JIKOKU, SHUKKA_NO, EDABAN, RUIKEI_DAISU");
+        var saidai = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (System.Data.DataRow r in dt.Rows)
+        {
+            var key = new DenpyoKey(DbAccess.ToStr(r["SHUKKA_BI"]), DbAccess.ToInt(r["SHUKKA_NO"]) ?? 0,
+                DbAccess.ToInt(r["EDABAN"]) ?? 0, DbAccess.ToInt(r["RUIKEI_DAISU"]) ?? 0);
+            if (!saidai.TryGetValue(key.ShukkaBi, out int no))
+            {
+                no = DbAccess.ToInt(DbAccess.Scalar(cn, tran,
+                    "SELECT IFNULL(MAX(TOJITSU_RUIKEI_DAISU), 0) FROM T_JISSEKI WHERE SHUKKA_BI = @SHUKKA_BI",
+                    DbAccess.P("@SHUKKA_BI", key.ShukkaBi))) ?? 0;
+            }
+            saidai[key.ShukkaBi] = no + 1;
+            DbAccess.Execute(cn, tran, "UPDATE T_JISSEKI SET TOJITSU_RUIKEI_DAISU = @TOJITSU WHERE " + DenpyoKey.WHERE,
+                key.P(DbAccess.P("@TOJITSU", no + 1)));
+        }
     }
 
     /// <summary>工場名（KOJO_MEI）の初期値（設計書 7-2）</summary>

@@ -6,9 +6,11 @@ namespace LegacyShukka.Shukka
 {
     /// <summary>
     /// 出荷実績（伝票）。伝票は出荷予定の子で、キーは 予定のキー（出荷日＋出荷No＋枝番）＋累計台数（その予定の何台目か）。
-    /// 画面には伝票番号「出荷No-枝番-累計台数」（例: 001-01-02）で出す。
+    /// 伝票No は累計台数の数字（例: 2）で、出荷No-枝番（例: 001-01）は予定の欄・一覧の「出荷No」の列に別に出す。
+    /// 当日伝票累計台数（その日の伝票の通し番号）も出す（入力はできない）。
     /// 出荷日を選ぶ → その日の伝票を発時刻順に一覧 → 行を選んで直すか「新規」で追加する。
-    /// 新規のときはその日の予定を選び、累計台数は登録時にその予定の最大＋1 を振る。契約・配合は予定のもの（この画面では変えない）
+    /// 新規のときはその日の予定を選び、累計台数は登録時にその予定の最大＋1、当日伝票累計台数はその日の最大＋1 を振る。
+    /// 契約・配合は予定のもの（この画面では変えない）
     /// </summary>
     public partial class FrmJisseki : Form
     {
@@ -61,8 +63,8 @@ namespace LegacyShukka.Shukka
             dgvIchiran.AutoGenerateColumns = false;
             _keiyakuRendo = new CodeComboRendo(txtKeiyakuCd, cboKeiyaku, "契約コード");
             _haigoRendo = new CodeComboRendo(txtHaigoNo, cboHaigo, "配合番号");
-            // 伝票番号・出荷日・累計台数・契約・配合はキーか予定の値なので、入力はできない
-            foreach (var txt in new[] { txtShukkaNo, txtShukkaBi, txtRuikeiDaisu, txtKeiyakuCd, txtHaigoNo })
+            // 伝票No・出荷日・当日伝票累計台数・契約・配合はキーか自動で振る値か予定の値なので、入力はできない
+            foreach (var txt in new[] { txtShukkaNo, txtShukkaBi, txtTojitsuRuikeiDaisu, txtKeiyakuCd, txtHaigoNo })
             {
                 txt.ReadOnly = true;
                 txt.TabStop = false;
@@ -170,7 +172,7 @@ namespace LegacyShukka.Shukka
                 // 新規か更新かは画面の状態で決める
                 string msg = _isShinki
                     ? "予定 " + data.Yotei.Bangou + " の伝票を追加します。よろしいですか？"
-                    : "伝票No " + data.Key.Bangou + " を更新します。よろしいですか？";
+                    : data.Key.Hyoji + " を更新します。よろしいですか？";
                 if (!GamenUtil.Confirm(this, msg))
                 {
                     return;
@@ -179,7 +181,7 @@ namespace LegacyShukka.Shukka
                 // 登録した伝票を表示している状態（更新）にする
                 ShowIchiran(dtpShukkaBi.Value.Date, key);
                 ShowSentakuGyo();
-                GamenUtil.ShowInfo(this, "登録しました（伝票No " + key.Bangou + "）。");
+                GamenUtil.ShowInfo(this, "登録しました（" + key.Hyoji + "）。");
             }
             catch (Exception ex)
             {
@@ -203,7 +205,7 @@ namespace LegacyShukka.Shukka
                     GamenUtil.ShowNyuryokuError(this, riyu, null);
                     return;
                 }
-                if (!GamenUtil.Confirm(this, "伝票No " + key.Bangou + " を削除します。よろしいですか？", true))
+                if (!GamenUtil.Confirm(this, key.Hyoji + " を削除します。よろしいですか？", true))
                 {
                     return;
                 }
@@ -261,7 +263,22 @@ namespace LegacyShukka.Shukka
             }
             GamenUtil.BindCombo(cboShukkaNoEdaban, GetYoteiList(GetSentakuShukkaBi()), "YOTEI_BANGOU", "HYOJI");
             dgvIchiran.DataSource = GetIchiran(GetSentakuShukkaBi());
-            GamenUtil.SelectIchiranRow(dgvIchiran, colShukkaNo.Name, sentaku?.Bangou ?? "");
+            SelectIchiranGyo(sentaku);
+        }
+
+        /// <summary>一覧で伝票のキーが sentaku の行を選ぶ（null か、一覧にないときは何も選ばない）</summary>
+        private void SelectIchiranGyo(DenpyoKey? sentaku)
+        {
+            dgvIchiran.ClearSelection();
+            foreach (DataGridViewRow row in dgvIchiran.Rows)
+            {
+                if (sentaku != null && row.DataBoundItem is DataRowView drv && ToKey(drv) == sentaku)
+                {
+                    dgvIchiran.CurrentCell = row.Cells[colHatsuJikoku.Name];
+                    row.Selected = true;
+                    return;
+                }
+            }
         }
 
         /// <summary>選んでいる出荷日（yyyy-MM-dd）</summary>
@@ -313,12 +330,13 @@ namespace LegacyShukka.Shukka
             _haigoRendo.Clear();
             txtShaBan.Text = "";
             txtSeizoRyo.Text = "";
-            txtRuikeiDaisu.Text = "";
+            txtTojitsuRuikeiDaisu.Text = "";
             txtHatsuJikoku.Text = "";
         }
 
         /// <summary>
-        /// 新規の伝票で予定を選んだとき、予定の契約・配合と、振る予定の累計台数・伝票番号（その予定の最大＋1）を出す
+        /// 新規の伝票で予定を選んだとき、予定の契約・配合と、振る予定の伝票No（その予定の累計台数の最大＋1）と
+        /// 当日伝票累計台数（その日の最大＋1）を出す。登録までにほかの PC が伝票を足すと、実際に振る番号は変わる
         /// </summary>
         internal void ChangeYotei()
         {
@@ -331,9 +349,8 @@ namespace LegacyShukka.Shukka
             YoteiKey? yotei = GetSentakuYotei();
             if (yotei != null)
             {
-                DenpyoKey tsugi = DenpyoKey.Of(yotei, GetNextRuikeiDaisu(yotei));
-                txtRuikeiDaisu.Text = tsugi.RuikeiDaisu.ToString();
-                txtShukkaNo.Text = tsugi.Bangou;
+                txtShukkaNo.Text = DenpyoKey.Of(yotei, GetNextRuikeiDaisu(yotei)).DenpyoNo;
+                txtTojitsuRuikeiDaisu.Text = GetNextTojitsuRuikeiDaisu(yotei.ShukkaBi).ToString();
             }
         }
 
@@ -354,7 +371,7 @@ namespace LegacyShukka.Shukka
             }
             _isShinki = false;
             _sentakuKey = ToKey(drv);
-            txtShukkaNo.Text = _sentakuKey.Bangou;
+            txtShukkaNo.Text = _sentakuKey.DenpyoNo;
             GamenUtil.SelectCombo(cboShukkaNoEdaban, _sentakuKey.Yotei.Bangou);
             cboShukkaNoEdaban.Enabled = false;
             txtShukkaBi.Text = _sentakuKey.ShukkaBi;
@@ -362,7 +379,7 @@ namespace LegacyShukka.Shukka
             _haigoRendo.SetCode(DbAccess.ToStr(drv["HAIGO_NO"]));
             txtShaBan.Text = DbAccess.ToStr(drv["SHA_BAN"]);
             txtSeizoRyo.Text = NyuryokuCheck.FormatSuchi(DbAccess.ToDecimal(drv["SEIZO_RYO"]), KETA_SEIZO_SHOSU);
-            txtRuikeiDaisu.Text = _sentakuKey.RuikeiDaisu.ToString();
+            txtTojitsuRuikeiDaisu.Text = DbAccess.ToStr(drv["TOJITSU_RUIKEI_DAISU"]);
             txtHatsuJikoku.Text = DbAccess.ToStr(drv["HATSU_JIKOKU"]);
         }
 

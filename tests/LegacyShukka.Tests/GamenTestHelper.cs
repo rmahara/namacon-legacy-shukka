@@ -100,4 +100,25 @@ public static class StaHelper
         typeof(DataGridView).GetMethod("OnCellClick", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(dgv, new object[] { new DataGridViewCellEventArgs(row.Cells[colName].ColumnIndex, row.Index) });
     }
+
+    /// <summary>
+    /// 画面の一覧（dgvIchiran）で、表示している DataTable の列 dataRetsu の値が keyValue の行をクリックする
+    /// （列に出していないキー。例: 伝票のキーの文字 DENPYO_KEY）。その行がなければ何もしない
+    /// </summary>
+    public static void ClickIchiranGyoData(Form frm, string dataRetsu, string keyValue)
+    {
+        var dgv = GetControl<DataGridView>(frm, "dgvIchiran");
+        DataGridViewRow? row = dgv.Rows.Cast<DataGridViewRow>()
+            .FirstOrDefault(r => r.DataBoundItem is System.Data.DataRowView drv && DbAccess.ToStr(drv[dataRetsu]) == keyValue);
+        if (row == null)
+        {
+            return;
+        }
+        DataGridViewCell cell = row.Cells.Cast<DataGridViewCell>().First(c => c.Visible);
+        dgv.ClearSelection();
+        dgv.CurrentCell = cell;
+        row.Selected = true;
+        typeof(DataGridView).GetMethod("OnCellClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(dgv, new object[] { new DataGridViewCellEventArgs(cell.ColumnIndex, row.Index) });
+    }
 }

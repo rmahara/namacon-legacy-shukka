@@ -51,6 +51,8 @@ namespace LegacyShukka.Shukka
             btnToroku = new Button();
             btnSakujo = new Button();
             btnTojiru = new Button();
+            lblHyojiBi = new Label();
+            cboHyojiBi = new ComboBox();
             dgvIchiran = new DataGridView();
             colShukkaNo = new DataGridViewTextBoxColumn();
             colShukkaBi = new DataGridViewTextBoxColumn();
@@ -263,6 +265,25 @@ namespace LegacyShukka.Shukka
             btnTojiru.UseVisualStyleBackColor = true;
             btnTojiru.Click += btnTojiru_Click;
             //
+            // lblHyojiBi
+            //
+            lblHyojiBi.AutoSize = true;
+            lblHyojiBi.Location = new Point(20, 218);
+            lblHyojiBi.Name = "lblHyojiBi";
+            lblHyojiBi.Size = new Size(89, 12);
+            lblHyojiBi.TabIndex = 22;
+            lblHyojiBi.Text = "表示する出荷日";
+            //
+            // cboHyojiBi
+            //
+            cboHyojiBi.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboHyojiBi.FormattingEnabled = true;
+            cboHyojiBi.Location = new Point(120, 214);
+            cboHyojiBi.Name = "cboHyojiBi";
+            cboHyojiBi.Size = new Size(110, 20);
+            cboHyojiBi.TabIndex = 23;
+            cboHyojiBi.SelectionChangeCommitted += cboHyojiBi_SelectionChangeCommitted;
+            //
             // dgvIchiran
             //
             dgvIchiran.AllowUserToAddRows = false;
@@ -365,6 +386,8 @@ namespace LegacyShukka.Shukka
             AutoScaleDimensions = new SizeF(6F, 12F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 600);
+            Controls.Add(cboHyojiBi);
+            Controls.Add(lblHyojiBi);
             Controls.Add(dgvIchiran);
             Controls.Add(btnTojiru);
             Controls.Add(btnSakujo);
@@ -422,6 +445,8 @@ namespace LegacyShukka.Shukka
         private Button btnToroku;
         private Button btnSakujo;
         private Button btnTojiru;
+        private Label lblHyojiBi;
+        private ComboBox cboHyojiBi;
         private DataGridView dgvIchiran;
         private DataGridViewTextBoxColumn colShukkaNo;
         private DataGridViewTextBoxColumn colShukkaBi;

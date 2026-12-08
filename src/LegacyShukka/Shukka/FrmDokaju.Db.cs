@@ -13,14 +13,15 @@ namespace LegacyShukka.Shukka
         // ============================================================
 
         /// <summary>
-        /// 新規のバッチで選ぶ、出荷日（yyyy-MM-dd）の伝票の一覧（発時刻順）。値は伝票番号（DENPYO_NO。例: 001-01-02）。
-        /// 表示用の配合・製造量も持つ
+        /// 新規のバッチで選ぶ、出荷日（yyyy-MM-dd）の伝票の一覧（発時刻順）。値はキーの文字（DENPYO_KEY。例: 001-01-02）。
+        /// 表示（HYOJI）は「出荷No-枝番　伝票No 2　発時刻　現場名」。表示用の配合・製造量も持つ
         /// </summary>
         internal static DataTable GetShukkaList(string shukkaBi)
         {
             return DbAccess.Query(
-                "SELECT " + DenpyoKey.BangouSql("J") + " AS DENPYO_NO, " +
-                DenpyoKey.BangouSql("J") + " || '　' || IFNULL(J.HATSU_JIKOKU, '') || '　' || IFNULL(K.GENBA_MEI, '') AS HYOJI, " +
+                "SELECT " + DenpyoKey.BangouSql("J") + " AS DENPYO_KEY, " +
+                YoteiKey.BangouSql("J") + " || '　伝票No ' || J.RUIKEI_DAISU || '　' || IFNULL(J.HATSU_JIKOKU, '') || '　' || " +
+                "IFNULL(K.GENBA_MEI, '') AS HYOJI, " +
                 "J.HAIGO_NO, J.SEIZO_RYO " +
                 "FROM T_JISSEKI J " +
                 "LEFT JOIN M_KEIYAKU K ON K.KEIYAKU_CD = J.KEIYAKU_CD " +
@@ -31,7 +32,8 @@ namespace LegacyShukka.Shukka
 
         /// <summary>
         /// 出荷日（yyyy-MM-dd）に製造したバッチの一覧。計量時刻順（同じ時刻は当日累計バッチ数順）。
-        /// 伝票番号（DENPYO_NO）と伝票の車番・現場名・配合番号、バッチの当日累計バッチ数・バッチ数・練量を付ける。
+        /// 出荷No-枝番（YOTEI_BANGOU）・伝票No（DENPYO_NO。累計台数の数字）・キーの文字（DENPYO_KEY。一覧には出さない）と
+        /// 伝票の車番・現場名・配合番号、バッチの当日累計バッチ数・バッチ数・練量を付ける。
         /// 計量時刻が未入力（前の版の DB）のバッチは空文字で、一覧の先頭に出る
         /// （NULL のままだと、先頭の行が NULL のとき DataTable の列の型が文字列にならないので空文字にする）。
         /// 練量は TEXT なので、数値として大きい値（CAST AS NUMERIC で並べる）を文字のまま取り、一覧用に decimal の列にする
@@ -40,7 +42,8 @@ namespace LegacyShukka.Shukka
         {
             return DbAccess.ToSuchiRetsu(DbAccess.Query(
                 "SELECT IFNULL(MAX(D.KEIRYO_JIKOKU), '') AS KEIRYO_JIKOKU, MAX(D.RUIKEI_BATCH_NO) AS RUIKEI_BATCH_NO, " +
-                DenpyoKey.BangouSql("D") + " AS DENPYO_NO, D.BATCH_NO, J.SHA_BAN, K.GENBA_MEI, J.HAIGO_NO, " +
+                DenpyoKey.BangouSql("D") + " AS DENPYO_KEY, " + YoteiKey.BangouSql("D") + " AS YOTEI_BANGOU, D.RUIKEI_DAISU AS DENPYO_NO, " +
+                "D.BATCH_NO, J.SHA_BAN, K.GENBA_MEI, J.HAIGO_NO, " +
                 "(SELECT D2.NERI_RYO FROM T_DOKAJU D2 WHERE " + DenpyoKey.On("D2", "D") + " AND D2.BATCH_NO = D.BATCH_NO " +
                 " ORDER BY CAST(D2.NERI_RYO AS NUMERIC) DESC LIMIT 1) AS NERI_RYO " +
                 "FROM T_DOKAJU D " +
@@ -123,7 +126,7 @@ namespace LegacyShukka.Shukka
         private const string SQL_BATCH_SONZAI = "SELECT COUNT(*) FROM T_DOKAJU WHERE " + WHERE_BATCH;
 
         /// <summary>
-        /// 出荷日（yyyy-MM-dd）に当日累計バッチ数を使っている伝票の伝票番号（使っていなければ空文字）。
+        /// 出荷日（yyyy-MM-dd）に当日累計バッチ数を使っている伝票の名前（例: 出荷No 001-01 の伝票No 2。使っていなければ空文字）。
         /// jogai と jogaiBatchNo のバッチ（直している自分のバッチ）は数えない
         /// </summary>
         internal static string GetRuikeiShiyoDenpyoNo(string shukkaBi, int ruikeiBatchNo, DenpyoKey? jogai = null, int jogaiBatchNo = 0)
@@ -133,10 +136,11 @@ namespace LegacyShukka.Shukka
 
         /// <summary>当日累計バッチ数を使っている、ほかのバッチの伝票を探す SQL</summary>
         private static readonly string SQL_RUIKEI_SHIYO =
-            "SELECT MIN(" + DenpyoKey.BangouSql("D") + ") FROM T_DOKAJU D " +
+            "SELECT " + DenpyoKey.HyojiSql("D") + " FROM T_DOKAJU D " +
             "WHERE D.SHUKKA_BI = @SHUKKA_BI AND D.RUIKEI_BATCH_NO = @RUIKEI_BATCH_NO " +
             "AND NOT (D.SHUKKA_NO = @JOGAI_SHUKKA_NO AND D.EDABAN = @JOGAI_EDABAN AND D.RUIKEI_DAISU = @JOGAI_RUIKEI_DAISU " +
-            "AND D.BATCH_NO = @JOGAI_BATCH_NO)";
+            "AND D.BATCH_NO = @JOGAI_BATCH_NO) " +
+            "ORDER BY D.SHUKKA_NO, D.EDABAN, D.RUIKEI_DAISU LIMIT 1";
 
         /// <summary>SQL_RUIKEI_SHIYO のパラメータ</summary>
         private static Microsoft.Data.Sqlite.SqliteParameter[] RuikeiShiyoP(string shukkaBi, int ruikeiBatchNo, DenpyoKey? jogai, int jogaiBatchNo)
@@ -189,11 +193,11 @@ namespace LegacyShukka.Shukka
         {
             if (!DbHojo.Exists(cn, tran, "SELECT COUNT(*) FROM T_JISSEKI WHERE " + DenpyoKey.WHERE, key.P()))
             {
-                throw new InvalidOperationException("伝票No " + key.Bangou + "（出荷日 " + key.ShukkaBi + "）の出荷実績がありません。");
+                throw new InvalidOperationException(key.Hyoji + "（出荷日 " + key.ShukkaBi + "）の出荷実績がありません。");
             }
             if (isShinki && DbHojo.Exists(cn, tran, SQL_BATCH_SONZAI, key.P(DbAccess.P("@BATCH_NO", batchNo))))
             {
-                throw new InvalidOperationException("バッチ数 " + batchNo + " は、伝票No " + key.Bangou + " ですでに使っています。");
+                throw new InvalidOperationException("バッチ数 " + batchNo + " は、" + key.Hyoji + " ですでに使っています。");
             }
             int? imaRuikei = DbAccess.ToInt(DbAccess.Scalar(cn, tran, SQL_RUIKEI_BATCH_NO, key.P(DbAccess.P("@BATCH_NO", batchNo))));
             if (!isShinki && imaRuikei == ruikeiBatchNo)
@@ -204,7 +208,7 @@ namespace LegacyShukka.Shukka
             if (shiyoNo != "")
             {
                 throw new InvalidOperationException(
-                    "当日累計バッチ数 " + ruikeiBatchNo + " は、同じ出荷日の伝票No " + shiyoNo + " で使っています。");
+                    "当日累計バッチ数 " + ruikeiBatchNo + " は、同じ出荷日の " + shiyoNo + " で使っています。");
             }
         }
 

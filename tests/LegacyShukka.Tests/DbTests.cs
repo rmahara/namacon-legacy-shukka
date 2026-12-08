@@ -156,9 +156,23 @@ public sealed class DbTests : IDisposable
         Assert.All(kekka.Gohi.Where(g => g.HasValue), g => Assert.True(g));
         // ヘッダーの出荷No（出荷No-枝番）・伝票No（何台目か）とバッチごとの計量時刻、列見出しのビン記号
         Assert.Equal("001-01", kekka.Header.ShukkaNo);
-        Assert.Equal("001-01-01", kekka.Header.DenpyoNo);
+        Assert.Equal("1", kekka.Header.DenpyoNo);
         Assert.Equal(new[] { "08:12", "08:16" }, kekka.BatchJikoku);
         Assert.Equal(new[] { "C1", "W1", "S1", "S2", "S3", "G1", "G2", "AE1", "AE2" }, kekka.HyojiRetsu.Select(r => r.BinKigo));
+    }
+
+    [Fact]
+    public void 帳票のヘッダーは出荷Noと伝票Noを分けて出し累計台数の欄は伝票Noにまとめる()
+    {
+        var kekka = TanniryoCalc.Sakusei(TestData.Dk("2026-12-01", "001-02-03"));
+
+        var komoku = TanniryoPrint.GetHeaderKomoku(kekka).ToDictionary(k => k.Mei, k => k.Atai);
+
+        Assert.Equal("001-02", komoku["出荷No"]);
+        Assert.Equal("3", komoku["伝票No"]);
+        // 累計台数は伝票No と同じ値なので、別の欄には出さない。当日伝票累計台数も帳票には出さない
+        Assert.DoesNotContain("累計台数", komoku.Keys);
+        Assert.DoesNotContain(komoku.Keys, k => k.Contains("当日", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -229,7 +243,7 @@ public sealed class DbTests : IDisposable
     }
 
     [Fact]
-    public void 伝票の一覧は条件で絞り込み出荷日と伝票番号の順()
+    public void 伝票の一覧は条件で絞り込み出荷日と出荷No枝番伝票Noの順()
     {
         static string[] Bangou(IEnumerable<DenpyoKey> list) => list.Select(k => k.ShukkaBi + " " + k.Bangou).ToArray();
 
@@ -240,7 +254,7 @@ public sealed class DbTests : IDisposable
             "2026-12-01 001-02-03", "2026-12-01 002-01-01", "2026-12-01 002-01-02",
         }, Bangou(all));
 
-        // 伝票番号の範囲は出荷日ごとにあてはめる。001-02 は 001-02-01〜001-02-03、002 は 002-01・002-02 の伝票を全部含む
+        // 出荷No の範囲は出荷日ごとにあてはめる。001-02 は 001-02-01〜001-02-03、002 は 002-01・002-02 の伝票を全部含む
         var hani = TanniryoCalc.GetDenpyoList("2026-12-03", "2026-12-04", "001-02", "002");
         Assert.Equal(new[]
         {
@@ -355,6 +369,67 @@ public sealed class DbIkoTests : IDisposable
         }, gyo);
         Assert.Equal(16L, DbAccess.Scalar("SELECT COUNT(*) FROM T_DOKAJU"));
         Assert.Equal(1L, DbAccess.Scalar("SELECT COUNT(*) FROM pragma_table_info('T_DOKAJU') WHERE name = 'RUIKEI_BATCH_NO'"));
+    }
+
+    /// <summary>当日伝票累計台数の列がない前の版の T_JISSEKI（キーは今のもの）を作り、伝票を入れる</summary>
+    private static void MakeTojitsuNashiJisseki(params (string Bi, int No, int Eda, int Daisu, string? Jikoku)[] denpyo)
+    {
+        DbAccess.Execute(
+            "CREATE TABLE T_JISSEKI (SHUKKA_BI TEXT NOT NULL, SHUKKA_NO INTEGER NOT NULL, EDABAN INTEGER NOT NULL, RUIKEI_DAISU INTEGER NOT NULL, " +
+            "KEIYAKU_CD TEXT, HAIGO_NO TEXT, SHA_BAN TEXT, SEIZO_RYO TEXT, HATSU_JIKOKU TEXT, PRIMARY KEY (SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU))");
+        foreach (var d in denpyo)
+        {
+            DbAccess.Execute(
+                "INSERT INTO T_JISSEKI (SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU, SHA_BAN, SEIZO_RYO, HATSU_JIKOKU) " +
+                "VALUES (@BI, @NO, @EDA, @DAISU, '1', '3.00', @JIKOKU)",
+                DbAccess.P("@BI", d.Bi), DbAccess.P("@NO", d.No), DbAccess.P("@EDA", d.Eda), DbAccess.P("@DAISU", d.Daisu),
+                DbAccess.P("@JIKOKU", d.Jikoku));
+        }
+    }
+
+    /// <summary>伝票ごとの「出荷日 出荷No-枝番-累計台数 当日伝票累計台数」（出荷日・当日伝票累計台数の順）</summary>
+    private static string[] GetTojitsu()
+    {
+        return DbAccess.Query("SELECT SHUKKA_BI, " + MaeNoDb.DENPYO_NO + " AS DENPYO_NO, TOJITSU_RUIKEI_DAISU FROM T_JISSEKI " +
+                "ORDER BY SHUKKA_BI, TOJITSU_RUIKEI_DAISU").Rows.Cast<System.Data.DataRow>()
+            .Select(r => DbAccess.ToStr(r["SHUKKA_BI"]) + " " + DbAccess.ToStr(r["DENPYO_NO"]) + " " + DbAccess.ToStr(r["TOJITSU_RUIKEI_DAISU"]))
+            .ToArray();
+    }
+
+    [Fact]
+    public void 当日伝票累計台数の列がない前の版のDBは列を足し出荷日ごとに発時刻順で1から振る()
+    {
+        // 入れる順は発時刻の順ではない。002-01-01 と 001-01-02 は同じ時刻（出荷No・枝番・累計台数の順）。発時刻が空欄の伝票は先頭
+        MakeTojitsuNashiJisseki(
+            ("2026-01-05", 2, 1, 1, "09:00"), ("2026-01-05", 1, 1, 1, "08:00"), ("2026-01-05", 1, 1, 2, "09:00"),
+            ("2026-01-05", 1, 2, 1, null), ("2026-01-06", 1, 1, 1, "13:00"), ("2026-01-06", 1, 1, 2, "08:30"));
+
+        DbInit.Init();
+        // もう一度起動しても振り直さない（発時刻を直しても番号は変えない）
+        DbAccess.Execute("UPDATE T_JISSEKI SET HATSU_JIKOKU = '23:59' WHERE " + TestData.DkWhere("2026-01-05", "001-01-01"));
+        DbInit.Init();
+
+        Assert.Equal(new[]
+        {
+            "2026-01-05 001-02-01 1", "2026-01-05 001-01-01 2", "2026-01-05 001-01-02 3", "2026-01-05 002-01-01 4",
+            "2026-01-06 001-01-02 1", "2026-01-06 001-01-01 2",
+        }, GetTojitsu());
+    }
+
+    [Fact]
+    public void 当日伝票累計台数が空欄の伝票は起動時にその出荷日の最大の次から振る()
+    {
+        // 列を足す前の版の画面で登録した伝票（当日伝票累計台数が空欄）。振ってある番号は変えない
+        DbInit.Init();
+        DbAccess.Execute(
+            "INSERT INTO T_JISSEKI (SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU, SHA_BAN, SEIZO_RYO, HATSU_JIKOKU) " +
+            "VALUES ('2026-12-01', 1, 1, 3, '1', '3.00', '07:00')");
+
+        DbInit.Init();
+
+        // 12/01 は7件（1〜7）なので 8。発時刻が早くても前の伝票の番号は変えない
+        Assert.Equal(8, DbAccess.ToInt(DbAccess.Scalar("SELECT TOJITSU_RUIKEI_DAISU FROM T_JISSEKI WHERE " + TestData.DkWhere("2026-12-01", "001-01-03"))));
+        Assert.Equal(1, DbAccess.ToInt(DbAccess.Scalar("SELECT TOJITSU_RUIKEI_DAISU FROM T_JISSEKI WHERE " + TestData.DkWhere("2026-12-01", "001-01-01"))));
     }
 
     [Fact]

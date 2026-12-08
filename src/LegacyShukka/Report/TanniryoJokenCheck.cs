@@ -65,8 +65,8 @@ public static class TanniryoJokenCheck
     }
 
     /// <summary>
-    /// 出荷No の範囲をチェックする。入力した方は「001」「001-01」「001-01-02」（出荷No、出荷No-枝番、伝票番号）の形であること。
-    /// 両方入力したときは開始が終了より後でないこと。帳票の SQL（TanniryoCalc.GetDenpyoList）は伝票番号の先頭を
+    /// 出荷No の範囲をチェックする。入力した方は「001」「001-01」「001-01-02」（出荷No、出荷No-枝番、出荷No-枝番-伝票No）の形であること。
+    /// 両方入力したときは開始が終了より後でないこと。帳票の SQL（TanniryoCalc.GetDenpyoList）は伝票のキーの文字（出荷No-枝番-累計台数）の先頭を
     /// それぞれの入力の長さだけ切り出して比べるので、ここでも短い方の長さまでを文字コード順で比べる
     /// （例: 開始「002-01」・終了「002」は 002-01 の伝票が出るのでエラーにしない）。
     /// エラーならメッセージ、問題なければ null
@@ -77,7 +77,7 @@ public static class TanniryoJokenCheck
         {
             if (!string.IsNullOrWhiteSpace(s) && !IsShukkaNoKatachi(s.Trim()))
             {
-                return "出荷No は 001、001-01、001-01-02 の形（出荷No、出荷No-枝番、伝票番号）で入力してください。";
+                return "出荷No は 001、001-01、001-01-02 の形（出荷No、出荷No-枝番、出荷No-枝番-伝票No）で入力してください。";
             }
         }
         if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to))

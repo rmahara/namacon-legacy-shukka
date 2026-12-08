@@ -71,8 +71,9 @@ public sealed record YoteiKey(string ShukkaBi, int ShukkaNo, int Edaban)
 }
 
 /// <summary>
-/// 伝票（出荷実績）のキー（出荷日＋出荷No＋枝番＋累計台数。設計書 5）。累計台数はその予定の何台目か。
-/// 画面・帳票には伝票番号「出荷No-枝番-累計台数」（例: 001-01-02）で出す
+/// 伝票（出荷実績）のキー（出荷日＋出荷No＋枝番＋累計台数。設計書 5）。累計台数はその予定（日・出荷No・枝番）の何台目か。
+/// 画面・帳票の伝票No は累計台数の数字（例: 2。DenpyoNo）で、出荷No-枝番（例: 001-01）とは別の欄に出す。
+/// 「出荷No-枝番-累計台数」（例: 001-01-02。Bangou）はキーの文字で、コンボボックスの値や行を探すのに使う（伝票No としては出さない）
 /// </summary>
 /// <param name="ShukkaBi">出荷日（yyyy-MM-dd）</param>
 /// <param name="ShukkaNo">出荷No</param>
@@ -86,8 +87,14 @@ public sealed record DenpyoKey(string ShukkaBi, int ShukkaNo, int Edaban, int Ru
     /// <summary>親の予定のキー</summary>
     public YoteiKey Yotei => new(ShukkaBi, ShukkaNo, Edaban);
 
-    /// <summary>伝票番号「出荷No-枝番-累計台数」（例: 001-01-02）</summary>
+    /// <summary>キーの文字「出荷No-枝番-累計台数」（例: 001-01-02）。画面の値・サンプルデータに使う（伝票No としては出さない）</summary>
     public string Bangou => Yotei.Bangou + "-" + RuikeiDaisu.ToString("00", CultureInfo.InvariantCulture);
+
+    /// <summary>伝票No（その予定の累計台数の数字。例: 2）</summary>
+    public string DenpyoNo => RuikeiDaisu.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>メッセージに出す伝票の名前（例: 出荷No 001-01 の伝票No 2）</summary>
+    public string Hyoji => "出荷No " + Yotei.Bangou + " の伝票No " + DenpyoNo;
 
     /// <summary>予定のキーと累計台数から作る</summary>
     public static DenpyoKey Of(YoteiKey yotei, int ruikeiDaisu)
@@ -97,7 +104,7 @@ public sealed record DenpyoKey(string ShukkaBi, int ShukkaNo, int Edaban, int Ru
     }
 
     /// <summary>
-    /// 出荷日と伝票番号（例: 001-01-02）からキーを作る。形が違えば null
+    /// 出荷日とキーの文字（例: 001-01-02）からキーを作る。形が違えば null
     /// </summary>
     public static DenpyoKey? Parse(string shukkaBi, string? bangou)
     {
@@ -123,10 +130,16 @@ public sealed record DenpyoKey(string ShukkaBi, int ShukkaNo, int Edaban, int Ru
         return YoteiKey.On(a, b) + " AND " + a + ".RUIKEI_DAISU = " + b + ".RUIKEI_DAISU";
     }
 
-    /// <summary>SQL で伝票番号「出荷No-枝番-累計台数」の文字を作る式（別名 alias の列）</summary>
+    /// <summary>SQL でキーの文字「出荷No-枝番-累計台数」を作る式（別名 alias の列）</summary>
     public static string BangouSql(string alias)
     {
         return "printf('%03d-%02d-%02d', " + alias + ".SHUKKA_NO, " + alias + ".EDABAN, " + alias + ".RUIKEI_DAISU)";
+    }
+
+    /// <summary>SQL でメッセージに出す伝票の名前（Hyoji。例: 出荷No 001-01 の伝票No 2）を作る式（別名 alias の列）</summary>
+    public static string HyojiSql(string alias)
+    {
+        return "printf('出荷No %03d-%02d の伝票No %d', " + alias + ".SHUKKA_NO, " + alias + ".EDABAN, " + alias + ".RUIKEI_DAISU)";
     }
 }
 

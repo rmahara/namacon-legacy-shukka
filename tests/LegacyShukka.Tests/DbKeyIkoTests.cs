@@ -52,7 +52,7 @@ internal static class MaeNoDb
         }
     }
 
-    /// <summary>伝票番号の列（出荷No-枝番-累計台数）を作る SQL の式</summary>
+    /// <summary>伝票のキーの文字の列（出荷No-枝番-累計台数）を作る SQL の式</summary>
     public const string DENPYO_NO = "printf('%03d-%02d-%02d', SHUKKA_NO, EDABAN, RUIKEI_DAISU)";
 }
 
@@ -159,6 +159,22 @@ public sealed class DbKeyIkoTests : IDisposable
             "2026-12-01 002-02-02 K001 A2 SS-06 3.75 09:30",
             "2026-12-01 003-01-01 K003 A1 SS-05 3.75 10:00",
         }, denpyo);
+    }
+
+    [Fact]
+    public void キーを移した伝票には出荷日ごとに発時刻順の当日伝票累計台数を振る()
+    {
+        MakeMaeNoDb();
+
+        DbInit.Init();
+
+        var tojitsu = Gyo("SELECT SHUKKA_BI, " + MaeNoDb.DENPYO_NO + ", HATSU_JIKOKU, TOJITSU_RUIKEI_DAISU FROM T_JISSEKI " +
+                          "ORDER BY SHUKKA_BI, TOJITSU_RUIKEI_DAISU");
+        Assert.Equal(new[]
+        {
+            "2026-12-01 001-01-01 08:05 1", "2026-12-01 002-01-01 08:10 2", "2026-12-01 002-01-02 08:40 3",
+            "2026-12-01 002-02-01 09:10 4", "2026-12-01 002-02-02 09:30 5", "2026-12-01 003-01-01 10:00 6",
+        }, tojitsu);
     }
 
     [Fact]

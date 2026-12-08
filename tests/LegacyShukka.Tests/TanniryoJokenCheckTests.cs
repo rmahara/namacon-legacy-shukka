@@ -101,7 +101,7 @@ public class TanniryoJokenCheckTests
     [InlineData("001-01-02-03")]
     [InlineData("001_01")]
     [InlineData("ABC")]
-    public void 出荷Noは出荷Noか出荷No枝番か伝票番号の形でなければエラー(string bangou)
+    public void 出荷Noは出荷Noか出荷No枝番か出荷No枝番伝票Noの形でなければエラー(string bangou)
     {
         Assert.NotNull(TanniryoJokenCheck.CheckShukkaNo(bangou, null));
         Assert.NotNull(TanniryoJokenCheck.CheckShukkaNo(null, bangou));

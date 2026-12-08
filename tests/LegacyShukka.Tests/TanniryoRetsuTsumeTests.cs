@@ -129,7 +129,7 @@ public class TanniryoRetsuTsumeTests
     public void 納入書の配合表も配合ごとに列を詰める()
     {
         var nyuryoku = new NonyushoNyuryoku(
-            ShukkaNo: "T-01", ShukkaBi: "2026-12-01", SekoshaMei: "テスト施工", GenbaMei: "テスト現場", ShaBan: "100",
+            DenpyoNo: "1", ShukkaBi: "2026-12-01", SekoshaMei: "テスト施工", GenbaMei: "テスト現場", ShaBan: "100",
             HatsuJikoku: "08:00", SeizoRyo: 3.75m, Ruikei: 3.75m, Yobikata: "普通 21-15-20 N", YobiKyodo: 21, Slump: 15,
             SaidaiSunpo: 20, SaikotsuzaiRitsu: null, HaigoBiko: "", Bins: HyojunBins(),
             HaigoTanni: new[]

@@ -154,7 +154,7 @@ public static partial class TanniryoCalc
 
     /// <summary>
     /// 帳票に出す伝票の一覧を、出荷日・出荷No・枝番・累計台数の順で返す。
-    /// 出荷No の条件は伝票番号（出荷No-枝番-累計台数）の先頭で比べる（「002」なら 002-xx-xx、「002-01」なら 002-01-xx が当たる）
+    /// 出荷No の条件は伝票のキーの文字（出荷No-枝番-累計台数。累計台数は伝票No）の先頭で比べる（「002」なら 002-xx-xx、「002-01」なら 002-01-xx が当たる）
     /// </summary>
     /// <param name="shukkaBiFrom">出荷日（開始）yyyy-MM-dd</param>
     /// <param name="shukkaBiTo">出荷日（終了）yyyy-MM-dd</param>
@@ -164,10 +164,10 @@ public static partial class TanniryoCalc
     {
         DataTable dt = DbAccess.Query(
             "SELECT SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU FROM (" +
-            "  SELECT J.SHUKKA_BI, J.SHUKKA_NO, J.EDABAN, J.RUIKEI_DAISU, " + DenpyoKey.BangouSql("J") + " AS DENPYO_NO " +
+            "  SELECT J.SHUKKA_BI, J.SHUKKA_NO, J.EDABAN, J.RUIKEI_DAISU, " + DenpyoKey.BangouSql("J") + " AS DENPYO_KEY " +
             "  FROM T_JISSEKI J WHERE J.SHUKKA_BI BETWEEN @BI_FROM AND @BI_TO) " +
-            "WHERE (@NO_FROM IS NULL OR substr(DENPYO_NO, 1, length(@NO_FROM)) >= @NO_FROM) " +
-            "AND (@NO_TO IS NULL OR substr(DENPYO_NO, 1, length(@NO_TO)) <= @NO_TO) " +
+            "WHERE (@NO_FROM IS NULL OR substr(DENPYO_KEY, 1, length(@NO_FROM)) >= @NO_FROM) " +
+            "AND (@NO_TO IS NULL OR substr(DENPYO_KEY, 1, length(@NO_TO)) <= @NO_TO) " +
             "ORDER BY SHUKKA_BI, SHUKKA_NO, EDABAN, RUIKEI_DAISU",
             DbAccess.P("@BI_FROM", shukkaBiFrom),
             DbAccess.P("@BI_TO", shukkaBiTo),
@@ -233,7 +233,7 @@ public static partial class TanniryoCalc
             key.P());
         if (dt.Rows.Count == 0)
         {
-            throw new InvalidOperationException("出荷日 " + key.ShukkaBi + " の伝票No " + key.Bangou + " の出荷実績がありません。");
+            throw new InvalidOperationException("出荷日 " + key.ShukkaBi + " の" + key.Hyoji + " の出荷実績がありません。");
         }
 
         DataRow r = dt.Rows[0];

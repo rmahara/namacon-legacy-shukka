@@ -141,7 +141,7 @@ internal static class TestData
         return kekka.Retsu.Single(r => !r.IsKei && r.BinNo == binNo).Index;
     }
 
-    /// <summary>伝票のキー（出荷日と伝票番号。例: "2026-12-01", "001-01-02"）</summary>
+    /// <summary>伝票のキー（出荷日と出荷No-枝番-累計台数の文字。例: "2026-12-01", "001-01-02"）</summary>
     public static DenpyoKey Dk(string shukkaBi, string denpyoNo)
         => DenpyoKey.Parse(shukkaBi, denpyoNo) ?? throw new ArgumentException(denpyoNo);
 

@@ -206,13 +206,14 @@ namespace LegacyShukka.Report
         }
 
         /// <summary>
-        /// ヘッダー（4行）。項目名を左、値をその右に書く。位置は紙面の中の幅に対する割合（左端、右端）と行。
+        /// ヘッダーの項目（4行）。位置は紙面の中の幅に対する割合（左端、右端）と行。
+        /// 出荷No は出荷No-枝番、伝票No はその予定の累計台数の数字（累計台数は伝票No と同じ値なので別の欄にしない）。
         /// 「時刻」はバッチごとの計量時刻を並べる
         /// </summary>
-        private static void DrawHeader(Graphics g, TanniryoLayout layout, FontSet fonts, TanniryoKekka kekka)
+        internal static (float Hidari, float Migi, int Gyo, string Mei, string? Atai)[] GetHeaderKomoku(TanniryoKekka kekka)
         {
             TanniryoHeader h = kekka.Header;
-            var komoku = new (float Hidari, float Migi, int Gyo, string Mei, string? Atai)[]
+            return new (float Hidari, float Migi, int Gyo, string Mei, string? Atai)[]
             {
                 (0f, 0.25f, 0, "出荷日付", FormatHizuke(h.ShukkaBi)),
                 (0.25f, 0.75f, 0, "施工者名", h.SekoshaMei),
@@ -224,12 +225,17 @@ namespace LegacyShukka.Report
                 (0.25f, 0.5f, 2, "車    番", h.ShaBan),
                 (0.5f, 0.75f, 2, "製 造 量", TanniryoCalc.FormatSuchi(h.SeizoRyo, 2)),
                 (0.75f, 1f, 2, "容積割増", TanniryoCalc.FormatSuchi(h.YosekiWarimashi, 3)),
-                (0f, 0.25f, 3, "累計台数", h.RuikeiDaisu?.ToString(CultureInfo.InvariantCulture)),
                 (0.25f, 0.5f, 3, "発 時 刻", h.HatsuJikoku),
                 (0.5f, 1f, 3, "時    刻", string.Join("  ", kekka.BatchJikoku)),
             };
+        }
 
-            foreach (var k in komoku)
+        /// <summary>
+        /// ヘッダー（GetHeaderKomoku の項目）。項目名を左、値をその右に書く
+        /// </summary>
+        private static void DrawHeader(Graphics g, TanniryoLayout layout, FontSet fonts, TanniryoKekka kekka)
+        {
+            foreach (var k in GetHeaderKomoku(kekka))
             {
                 RectangleF r = layout.GetHeaderKomoku(k.Hidari, k.Migi, k.Gyo);
                 var meiRect = new RectangleF(r.Left, r.Top, HEADER_KOMOKU_HABA, r.Height);

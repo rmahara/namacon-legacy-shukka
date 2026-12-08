@@ -126,7 +126,7 @@ public sealed class DbSuchiTextTests : IDisposable
 
         decimal? neri = FrmDokaju.GetNeriRyo(TestData.Dk("2026-12-01", "001-01-01"), 1);
         var ichiran = FrmDokaju.GetBatchIchiran("2026-12-01");
-        var gyo = ichiran.Rows.Cast<DataRow>().Single(r => DbAccess.ToStr(r["DENPYO_NO"]) == "001-01-01" && DbAccess.ToInt(r["BATCH_NO"]) == 1);
+        var gyo = ichiran.Rows.Cast<DataRow>().Single(r => DbAccess.ToStr(r["DENPYO_KEY"]) == "001-01-01" && DbAccess.ToInt(r["BATCH_NO"]) == 1);
 
         Assert.Equal(10m, neri);
         Assert.Equal(10m, DbAccess.ToDecimal(gyo["NERI_RYO"]));
